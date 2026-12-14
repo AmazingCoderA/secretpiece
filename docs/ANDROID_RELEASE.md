@@ -89,7 +89,21 @@ as a clear error instead of a generic "App not installed".
 Android still verifies the APK signature during installation, so the SHA-256 is
 an integrity check, not a replacement for code signing.
 
-## 5. Version bump checklist
+## 5. Migration from debug-signed builds
+
+Every release up to **v1.31** was built with `assembleDebug`, so each CI run
+used a different debug certificate. Android cannot install v1.32 over such a
+build. One-time migration:
+
+1. Export server presets and Shamir shares from the old app.
+2. Uninstall SecretPiece (this removes only app settings, not `.spv` files).
+3. Install the release-signed v1.32 APK.
+4. Import the presets/shares again.
+
+From v1.32 onward the same release key is used, so in-app updates install
+normally.
+
+## 6. Version bump checklist
 
 1. `Cargo.toml` workspace `version = "1.32.0"`.
 2. `android/app/build.gradle.kts` `versionCode += 1`, `versionName = "1.32.0"`.

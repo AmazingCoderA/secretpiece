@@ -34,6 +34,8 @@ Android release/update reliability and viewer pass.
 - Android sort by name/size and multi-select deletion.
 - Desktop: in-app image preview (PNG/JPEG/GIF/WebP/BMP) with a decompression
   bomb guard, instead of always extracting images to a temporary folder.
+- Desktop Settings: an **Updates** section that opens the latest GitHub release
+  for the current OS. Android updates remain in-app and signed.
 
 ## [1.31.0] - 2026-11-25
 

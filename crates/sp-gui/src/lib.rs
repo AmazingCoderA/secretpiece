@@ -1232,6 +1232,31 @@ fn decode_preview_image(data: &[u8]) -> Option<PreviewImage> {
     })
 }
 
+/// Opens a URL in the desktop default browser.
+fn open_url(url: &str) -> std::io::Result<()> {
+    #[cfg(target_os = "windows")]
+    {
+        std::process::Command::new("cmd")
+            .args(["/C", "start", "", url])
+            .spawn()
+            .map(|_| ())
+    }
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open")
+            .arg(url)
+            .spawn()
+            .map(|_| ())
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        std::process::Command::new("xdg-open")
+            .arg(url)
+            .spawn()
+            .map(|_| ())
+    }
+}
+
 /// Opens a file with the desktop default application.
 fn open_with_system(path: &Path) -> std::io::Result<()> {
     #[cfg(target_os = "windows")]
@@ -2536,6 +2561,32 @@ impl App {
                         None => lang.t("Сейф не открыт", "No vault open").to_owned(),
                     });
                 }
+                ui.add_space(12.0);
+                ui.separator();
+                ui.add_space(8.0);
+                ui.label(
+                    RichText::new(lang.t("Обновления", "Updates"))
+                        .size(13.0)
+                        .strong()
+                        .color(accent()),
+                );
+                if ui
+                    .button(lang.t(
+                        "Открыть страницу релизов",
+                        "Open the releases page",
+                    ))
+                    .clicked()
+                {
+                    let _ = open_url("https://github.com/AmazingCoderA/secretpiece/releases/latest");
+                }
+                ui.label(
+                    RichText::new(lang.t(
+                        "На Android обновление скачивается и проверяется внутри приложения. На ПК скачайте сборку для своей ОС со страницы релизов.",
+                        "On Android the update is downloaded and verified in-app. On desktop, download the build for your OS from the releases page.",
+                    ))
+                    .size(10.0)
+                    .color(muted()),
+                );
             });
         self.settings_open = open;
     }

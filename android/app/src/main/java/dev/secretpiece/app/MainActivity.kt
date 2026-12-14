@@ -2544,33 +2544,35 @@ private fun VaultBrowser(
                             color = Muted,
                         )
                     }
-                    if (!entry.isDir) {
-                        TextButton(onClick = {
-                            exportPath = entry.path
-                            exporter.launch(entry.name)
-                        }) { Text("⬇", color = Violet, fontSize = 13.sp) }
-                    }
-                    TextButton(onClick = {
-                        renameFrom = entry.path
-                        renameTo = entry.name
-                        shredMode = false
-                    }) { Text("✎", color = Cyan, fontSize = 13.sp) }
-                    if (!entry.isDir) {
-                        TextButton(onClick = {
-                            shredName = entry.name
-                            shredMode = true
-                        }) { Text("✂", color = Danger, fontSize = 13.sp) }
-                    }
-                    TextButton(onClick = {
-                        error = null
-                        notice = null
-                        if (NativeVault.remove(handle, entry.path) == 1) {
-                            notice = "✓ ${entry.name}"
-                            tick++
-                        } else {
-                            error = t.readFailed
+                    if (!selectMode) {
+                        if (!entry.isDir) {
+                            TextButton(onClick = {
+                                exportPath = entry.path
+                                exporter.launch(entry.name)
+                            }) { Text("⬇", color = Violet, fontSize = 13.sp) }
                         }
-                    }) { Text("🗑", color = Danger, fontSize = 13.sp) }
+                        TextButton(onClick = {
+                            renameFrom = entry.path
+                            renameTo = entry.name
+                            shredMode = false
+                        }) { Text("✎", color = Cyan, fontSize = 13.sp) }
+                        if (!entry.isDir) {
+                            TextButton(onClick = {
+                                shredName = entry.name
+                                shredMode = true
+                            }) { Text("✂", color = Danger, fontSize = 13.sp) }
+                        }
+                        TextButton(onClick = {
+                            error = null
+                            notice = null
+                            if (NativeVault.remove(handle, entry.path) == 1) {
+                                notice = "✓ ${entry.name}"
+                                tick++
+                            } else {
+                                error = t.readFailed
+                            }
+                        }) { Text("🗑", color = Danger, fontSize = 13.sp) }
+                    }
                     if (entry.isDir) Text("›", fontSize = 20.sp, color = Muted)
                 }
             }

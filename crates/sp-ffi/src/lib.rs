@@ -730,6 +730,15 @@ pub extern "system" fn Java_dev_secretpiece_app_NativeVault_version(
     )
 }
 
+/// Machine-readable `SemVer` used by the Android update checker.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_secretpiece_app_NativeVault_versionName(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+) -> jstring {
+    to_jstring(&mut env, env!("CARGO_PKG_VERSION"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -36,7 +36,7 @@
 - **Ничего не уходит в облако.** Ни телеметрии, ни аккаунтов, ни фоновых сервисов.
 
 <p align="center">
-  <img src="https://img.shields.io/badge/status-v1.11%20·%20android-9b6bff" alt="status">
+  <img src="https://img.shields.io/badge/status-v1.32%20·%20android-9b6bff" alt="status">
   <img src="https://img.shields.io/badge/Argon2id%20%2B%20XChaCha20%20%2B%20BLAKE3-implemented-2ea043" alt="crypto implemented">
 </p>
 
@@ -395,7 +395,7 @@ SecretPiece проверяет свободное место **до** запис
 |---|---|---|
 | Windows 10/11 | x64 GUI + CLI, ARM64 CLI | v1.10 |
 | macOS 13+ | universal (Intel + Apple Silicon) GUI + CLI | v1.10 |
-| Android 8+ | APK (SAF + JNI), ARM64/ARMv7 | v1.10 (чтение + создание) |
+| Android 8+ | APK (SAF + JNI), ARM64/ARMv7 | v1.32 (просмотр PDF/медиа, обновления с SHA-256, сортировка и выбор) |
 | Linux | x64 GUI (glibc), x64/ARM64/ARMv7/RISC-V CLI | v1.10 |
 | Debian / Ubuntu / Fedora | `.deb` и `.rpm` с GUI, меню и иконкой | v1.10 |
 | Flatpak | x64 bundle, песочница, доступ к флешкам | v1.10 |

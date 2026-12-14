@@ -757,6 +757,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "color_quant"
+version = "1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3d7b894f5411737b7867f4827955924d7c254fc9f4d91a6aad6b097804b1018b"
+
+[[package]]
 name = "combine"
 version = "4.6.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1377,6 +1383,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "gif"
+version = "0.14.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ee8cfcc411d9adbbaba82fb72661cc1bcca13e8bba98b364e62b2dba8f960159"
+dependencies = [
+ "color_quant",
+ "weezl",
+]
+
+[[package]]
 name = "gl_generator"
 version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1664,10 +1680,25 @@ checksum = "e6506c6c10786659413faa717ceebcb8f70731c0a60cbae39795fdf114519c1a"
 dependencies = [
  "bytemuck",
  "byteorder-lite",
+ "color_quant",
+ "gif",
+ "image-webp",
  "moxcms",
  "num-traits",
  "png",
  "tiff",
+ "zune-core 0.5.3",
+ "zune-jpeg 0.5.15",
+]
+
+[[package]]
+name = "image-webp"
+version = "0.2.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7c8d2831f3eb9706eeac62164959a288f12c047a3c53b353c6c00d5d60eb5c7f"
+dependencies = [
+ "byteorder-lite",
+ "quick-error",
 ]
 
 [[package]]
@@ -3076,7 +3107,7 @@ dependencies = [
 
 [[package]]
 name = "sp-cli"
-version = "1.31.0"
+version = "1.32.0"
 dependencies = [
  "rpassword",
  "sp-core",
@@ -3088,11 +3119,11 @@ dependencies = [
 
 [[package]]
 name = "sp-core"
-version = "1.31.0"
+version = "1.32.0"
 
 [[package]]
 name = "sp-crypto"
-version = "1.31.0"
+version = "1.32.0"
 dependencies = [
  "argon2",
  "blake3",
@@ -3104,7 +3135,7 @@ dependencies = [
 
 [[package]]
 name = "sp-ffi"
-version = "1.31.0"
+version = "1.32.0"
 dependencies = [
  "jni 0.21.1",
  "libc",
@@ -3117,7 +3148,7 @@ dependencies = [
 
 [[package]]
 name = "sp-format"
-version = "1.31.0"
+version = "1.32.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -3127,13 +3158,14 @@ dependencies = [
 
 [[package]]
 name = "sp-fs"
-version = "1.31.0"
+version = "1.32.0"
 
 [[package]]
 name = "sp-gui"
-version = "1.31.0"
+version = "1.32.0"
 dependencies = [
  "eframe",
+ "image",
  "rfd",
  "sp-core",
  "sp-crypto",
@@ -3144,19 +3176,19 @@ dependencies = [
 
 [[package]]
 name = "sp-platform"
-version = "1.31.0"
+version = "1.32.0"
 
 [[package]]
 name = "sp-storage"
-version = "1.31.0"
+version = "1.32.0"
 
 [[package]]
 name = "sp-testkit"
-version = "1.31.0"
+version = "1.32.0"
 
 [[package]]
 name = "sp-vault"
-version = "1.31.0"
+version = "1.32.0"
 dependencies = [
  "serde_json",
  "sp-core",
@@ -3166,7 +3198,7 @@ dependencies = [
 
 [[package]]
 name = "sp-wipe"
-version = "1.31.0"
+version = "1.32.0"
 
 [[package]]
 name = "spirv"
@@ -3329,7 +3361,7 @@ dependencies = [
  "half",
  "quick-error",
  "weezl",
- "zune-jpeg",
+ "zune-jpeg 0.4.21",
 ]
 
 [[package]]
@@ -4610,12 +4642,27 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3f423a2c17029964870cfaabb1f13dfab7d092a62a29a89264f4d36990ca414a"
 
 [[package]]
+name = "zune-core"
+version = "0.5.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d56377fd46368984a170bc5aac5567e52ca5da874caa60bea39fcbca78fb658b"
+
+[[package]]
 name = "zune-jpeg"
 version = "0.4.21"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "29ce2c8a9384ad323cf564b67da86e21d3cfdff87908bc1223ed5c99bc792713"
 dependencies = [
- "zune-core",
+ "zune-core 0.4.12",
+]
+
+[[package]]
+name = "zune-jpeg"
+version = "0.5.15"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "27bc9d5b815bc103f142aa054f561d9187d191692ec7c2d1e2b4737f8dbd7296"
+dependencies = [
+ "zune-core 0.5.3",
 ]
 
 [[package]]

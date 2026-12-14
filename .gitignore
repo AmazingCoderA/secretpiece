@@ -8,6 +8,8 @@
 .env.*
 *.token
 *.key
+*.jks
+*.keystore
 
 # Test vaults and artifacts
 *.spv

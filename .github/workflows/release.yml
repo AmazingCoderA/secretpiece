@@ -28,15 +28,19 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          tag="${GITHUB_REF_NAME#v}"
-          cargo="$(grep -m1 '^version = ' Cargo.toml | sed -E 's/.*"([^"]+)".*/\1/')"
-          cargo="${cargo%.0}"
-          android="$(grep -o 'versionName = "[^"]*"' android/app/build.gradle.kts \
-            | sed -E 's/.*"([^"]+)".*/\1/')"
+          norm() {
+            local value="${1#v}"
+            while [[ "$value" == *.0 ]]; do value="${value%.0}"; done
+            printf '%s' "$value"
+          }
+          tag="$(norm "$GITHUB_REF_NAME")"
+          cargo="$(norm "$(grep -m1 '^version = ' Cargo.toml | sed -E 's/.*"([^"]+)".*/\1/')")"
+          android="$(norm "$(grep -o 'versionName = "[^"]*"' android/app/build.gradle.kts \
+            | sed -E 's/.*"([^"]+)".*/\1/')")"
           echo "tag=$tag cargo=$cargo android=$android"
           test "$tag" = "$cargo" || { echo "::error::tag $tag != Cargo.toml $cargo"; exit 1; }
           test "$tag" = "$android" || { echo "::error::tag $tag != Android $android"; exit 1; }
-          grep -qE "## \[$tag(\.0)?\]" CHANGELOG.md \
+          grep -qE "## \[$tag(\.0)*\]" CHANGELOG.md \
             || { echo "::error::CHANGELOG.md has no [$tag] section"; exit 1; }
 
   # Command-line interface. Static musl builds on Linux, native elsewhere.
@@ -470,6 +474,8 @@ jobs:
             ./target/release/sp-cli --help | head -n 5
 
   # Android APK: Compose UI + JNI over sp-vault, reading a .spv on a USB drive.
+  # A stable release key is mandatory for tags: Android refuses to install an
+  # update signed by a different certificate.
   android:
     name: android-apk
     runs-on: ubuntu-latest
@@ -502,9 +508,31 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.7"
-      - name: Build debug APK
-        run: gradle -p android assembleDebug --no-daemon
-      - name: Stage package
+      - name: Prepare Android signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -n "${KEYSTORE_BASE64:-}" ]; then
+            printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/secretpiece-release.jks"
+            {
+              echo "SP_ANDROID_KEYSTORE=$RUNNER_TEMP/secretpiece-release.jks"
+              echo "SP_ANDROID_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+              echo "SP_ANDROID_KEY_ALIAS=$KEY_ALIAS"
+              echo "SP_ANDROID_KEY_PASSWORD=$KEY_PASSWORD"
+            } >> "$GITHUB_ENV"
+          elif [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            echo "::error::Android release signing secrets are missing: ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD"
+            exit 1
+          else
+            echo "::warning::No Android signing key; this APK uses the debug certificate and cannot update a release build."
+          fi
+      - name: Build release APK
+        run: gradle -p android assembleRelease --no-daemon
+      - name: Stage package and update manifest
         shell: bash
         run: |
           set -euo pipefail
@@ -514,12 +542,19 @@ jobs:
             version="dev-${GITHUB_SHA::7}"
           fi
           mkdir -p package
-          cp android/app/build/outputs/apk/debug/app-debug.apk \
-            "package/secretpiece-${version}-android.apk"
+          apk="secretpiece-${version}-android.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "package/$apk"
+          version_code="$(grep -oE 'versionCode = [0-9]+' android/app/build.gradle.kts | head -n1 | grep -oE '[0-9]+')"
+          sha="$(sha256sum "package/$apk" | cut -d' ' -f1)"
+          printf '{\n  "version": "%s",\n  "versionCode": %s,\n  "apk": "%s",\n  "sha256": "%s"\n}\n' \
+            "$version" "$version_code" "$apk" "$sha" > package/version.json
+          cat package/version.json
       - uses: actions/upload-artifact@v4
         with:
           name: secretpiece-android
-          path: package/*.apk
+          path: |
+            package/*.apk
+            package/version.json
           if-no-files-found: error
 
   # Flatpak bundle for immutable distros (Silverblue, Kinoite, Endless, ...).

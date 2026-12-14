@@ -7,6 +7,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.32.0] - 2026-12-15
+
+Android release/update reliability and viewer pass.
+
+### Fixed
+
+- **Android updater no longer compares the diagnostic banner with the release
+  tag.** It reads a machine-readable `versionName()` from the Rust core, compares
+  semantic versions/versionCode, downloads `version.json` from the release and
+  verifies the APK SHA-256 before opening the installer.
+- **Stable release signing.** CI tags now require the Android keystore secrets
+  and build `assembleRelease`; a debug-signed APK can no longer silently ship as
+  an official update (Android rejects it when the key changes).
+- Update install permission is checked explicitly; the app opens the
+  "install unknown apps" screen when needed.
+- Release tags are normalized (`v1.32` = `1.32.0`) so Cargo, Android and the
+  changelog no longer disagree.
+
+### Added
+
+- Release asset `version.json` with version, versionCode, APK name and SHA-256.
+- Android viewer: PDF page rendering via `PdfRenderer`, and an **Open with…**
+  action for formats the built-in preview cannot decode.
+- Android file size guard before reading previews into memory.
+- Android sort by name/size and multi-select deletion.
+- Desktop: in-app image preview (PNG/JPEG/GIF/WebP/BMP) with a decompression
+  bomb guard, instead of always extracting images to a temporary folder.
+
 ## [1.31.0] - 2026-11-25
 
 Android usability pass: edits, updates, compact UI.

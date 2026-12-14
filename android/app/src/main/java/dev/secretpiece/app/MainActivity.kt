@@ -10,13 +10,18 @@ import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
 import android.graphics.BitmapFactory
+import android.graphics.pdf.PdfRenderer
 import android.os.Bundle
+import android.os.ParcelFileDescriptor
 import android.view.ViewGroup
 import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.VideoView
 import android.provider.OpenableColumns
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.core.content.pm.PackageInfoCompat
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.LinearEasing
@@ -55,6 +60,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
@@ -174,6 +180,23 @@ private fun wipeFile(file: java.io.File) {
             java.io.RandomAccessFile(file, "rws").use { it.setLength(0) }
             file.delete()
         }
+    }
+}
+
+/** Removes decrypted previews and stale update APKs left by a crash. */
+private fun cleanupCache(context: Context) {
+    val cutoff = System.currentTimeMillis() - 24L * 60L * 60L * 1000L
+    context.cacheDir.listFiles()?.forEach { file ->
+        val name = file.name
+        if (
+            file.lastModified() < cutoff &&
+            (name.startsWith("open-") || name.startsWith("media-") || name.startsWith("pdf-"))
+        ) {
+            wipeFile(file)
+        }
+    }
+    java.io.File(context.cacheDir, "updates").listFiles()?.forEach { file ->
+        if (file.lastModified() < cutoff) wipeFile(file)
     }
 }
 
@@ -531,6 +554,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         syncDisguise(this)
+        cleanupCache(this)
         incomingUri.value = sharedUri(intent)
         setContent { SecretPieceApp(incomingUri.value) }
     }
@@ -850,48 +874,167 @@ private fun VaultScreen(
 
     var updateStatus by remember { mutableStateOf("") }
 
+    @Suppress("DEPRECATION")
     fun checkUpdate() {
-        updateStatus = "Проверка…"
+        updateStatus = tr(context, "Проверка обновлений…", "Checking for updates…")
         scope.launch(Dispatchers.IO) {
             val result = runCatching {
-                val body = java.net.URL(
-                    "https://api.github.com/repos/AmazingCoderA/secretpiece/releases/latest",
-                ).readText()
-                val release = org.json.JSONObject(body)
-                val tag = release.getString("tag_name")
-                val current = "v${NativeVault.version()}"
-                if (tag == current) {
-                    "Актуальная версия: $current"
-                } else {
-                    val assets = release.getJSONArray("assets")
-                    var apk: String? = null
-                    for (i in 0 until assets.length()) {
-                        val name = assets.getJSONObject(i).optString("name")
-                        if (name.endsWith("-android.apk")) {
-                            apk = assets.getJSONObject(i).getString("browser_download_url")
-                            break
-                        }
-                    }
-                    if (apk == null) {
-                        "APK для $tag не найден"
-                    } else {
-                        val file = java.io.File(context.cacheDir, "secretpiece-update.apk")
-                        java.net.URL(apk).openStream().use { input ->
-                            file.outputStream().use { output -> input.copyTo(output) }
-                        }
-                        val uri = androidx.core.content.FileProvider.getUriForFile(
-                            context, "${context.packageName}.fileprovider", file,
-                        )
-                        val intent = android.content.Intent(android.content.Intent.ACTION_VIEW)
-                            .setDataAndType(uri, "application/vnd.android.package-archive")
-                            .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                        withContext(Dispatchers.Main) { context.startActivity(intent) }
-                        "Установка $tag запущена"
+                val repository = "https://github.com/AmazingCoderA/secretpiece"
+                var remoteVersion = ""
+                var remoteCode: Long? = null
+                var apkUrl: String? = null
+                var expectedSha: String? = null
+
+                // Preferred path: a small manifest next to the APK. It does
+                // not use the GitHub API and therefore avoids rate limits.
+                val meta = runCatching {
+                    org.json.JSONObject(
+                        httpText("$repository/releases/latest/download/version.json"),
+                    )
+                }.getOrNull()
+                if (meta != null) {
+                    remoteVersion = meta.optString("version").removePrefix("v")
+                    remoteCode = meta.optLong("versionCode").takeIf { it > 0 }
+                    expectedSha = meta.optString("sha256").takeIf { it.isNotBlank() }
+                    val apkName = meta.optString("apk")
+                    if (apkName.isNotBlank()) {
+                        apkUrl = "$repository/releases/latest/download/$apkName"
                     }
                 }
-            }.getOrElse { "Ошибка обновления: ${it.message}" }
-            updateStatus = result
+
+                // Fallback for releases that predate version.json.
+                if (apkUrl.isNullOrBlank()) {
+                    val release = org.json.JSONObject(
+                        httpText("https://api.github.com/repos/AmazingCoderA/secretpiece/releases/latest"),
+                    )
+                    remoteVersion = release.optString("tag_name").removePrefix("v").substringBefore('-')
+                    val assets = release.optJSONArray("assets") ?: org.json.JSONArray()
+                    for (index in 0 until assets.length()) {
+                        val asset = assets.getJSONObject(index)
+                        val name = asset.optString("name")
+                        val url = asset.optString("browser_download_url")
+                        if (apkUrl.isNullOrBlank() && name.endsWith("-android.apk")) {
+                            apkUrl = url
+                        }
+                        if (expectedSha == null && name == "version.json") {
+                            expectedSha = runCatching {
+                                org.json.JSONObject(httpText(url)).optString("sha256")
+                            }.getOrNull()?.takeIf { it.isNotBlank() }
+                        }
+                    }
+                }
+                if (apkUrl.isNullOrBlank()) {
+                    error(tr(context, "В релизе нет APK для Android", "No Android APK in this release"))
+                }
+
+                val signatureFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    PackageManager.GET_SIGNING_CERTIFICATES
+                } else {
+                    PackageManager.GET_SIGNATURES
+                }
+                @Suppress("DEPRECATION")
+                val info = context.packageManager.getPackageInfo(
+                    context.packageName,
+                    signatureFlags,
+                )
+                val localVersion = info.versionName ?: NativeVault.versionName()
+                val localCode = PackageInfoCompat.getLongVersionCode(info)
+                val newer = if (remoteCode != null) {
+                    remoteCode > localCode ||
+                        (remoteCode == localCode && isNewerVersion(remoteVersion, localVersion))
+                } else {
+                    isNewerVersion(remoteVersion, localVersion)
+                }
+                if (!newer) {
+                    tr(
+                        context,
+                        "Установлена последняя версия: $localVersion",
+                        "You are up to date: $localVersion",
+                    )
+                } else if (
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                    !context.packageManager.canRequestPackageInstalls()
+                ) {
+                    withContext(Dispatchers.Main) {
+                        updateStatus = tr(
+                            context,
+                            "Разрешите установку из этого источника и нажмите «Проверить обновления» ещё раз.",
+                            "Allow installs from this source, then tap \"Check for updates\" again.",
+                        )
+                        context.startActivity(
+                            android.content.Intent(
+                                android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                android.net.Uri.parse("package:${context.packageName}"),
+                            ),
+                        )
+                    }
+                    return@runCatching updateStatus
+                } else {
+                    val directory = java.io.File(context.cacheDir, "updates").apply { mkdirs() }
+                    directory.listFiles()?.forEach { it.delete() }
+                    val file = java.io.File(directory, "secretpiece-$remoteVersion.apk")
+                    downloadFile(apkUrl, file) { percent ->
+                        scope.launch(Dispatchers.Main) {
+                            updateStatus = tr(
+                                context,
+                                "Загрузка обновления… $percent%",
+                                "Downloading update… $percent%",
+                            )
+                        }
+                    }
+                    if (!expectedSha.isNullOrBlank() && !expectedSha.equals(sha256(file), true)) {
+                        file.delete()
+                        error(
+                            tr(
+                                context,
+                                "SHA-256 загруженного APK не совпадает",
+                                "Downloaded APK failed the SHA-256 check",
+                            ),
+                        )
+                    }
+                    @Suppress("DEPRECATION")
+                    val archive = context.packageManager.getPackageArchiveInfo(
+                        file.absolutePath,
+                        signatureFlags,
+                    )
+                    val localSignature = signatureBytes(info)
+                    val archiveSignature = signatureBytes(archive)
+                    if (
+                        localSignature != null &&
+                        archiveSignature != null &&
+                        !localSignature.contentEquals(archiveSignature)
+                    ) {
+                        file.delete()
+                        error(
+                            tr(
+                                context,
+                                "APK подписан другим ключом. Удалите старую версию вручную и установите новую.",
+                                "The APK is signed with a different key. Uninstall the old version manually, then install the new one.",
+                            ),
+                        )
+                    }
+                    val uri = androidx.core.content.FileProvider.getUriForFile(
+                        context, "${context.packageName}.fileprovider", file,
+                    )
+                    val intent = android.content.Intent(android.content.Intent.ACTION_VIEW)
+                        .setDataAndType(uri, "application/vnd.android.package-archive")
+                        .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                    withContext(Dispatchers.Main) { context.startActivity(intent) }
+                    tr(
+                        context,
+                        "Загружено $remoteVersion. Подтвердите установку.",
+                        "Downloaded $remoteVersion. Confirm the installation.",
+                    )
+                }
+            }.getOrElse {
+                tr(
+                    context,
+                    "Ошибка обновления: ${it.message ?: "неизвестно"}",
+                    "Update failed: ${it.message ?: "unknown"}",
+                )
+            }
+            withContext(Dispatchers.Main) { updateStatus = result }
         }
     }
 
@@ -1054,13 +1197,13 @@ private fun VaultScreen(
                 val fd = NativeVault.memCreate(data)
                 if (fd < 0) return@runCatching 0L
                 val dup = NativeVault.memDup(fd)
-                val handle = NativeVault.openFd(fd, vaultPass)
-                if (handle == 0L) {
+                val openedHandle = NativeVault.openFd(fd, vaultPass)
+                if (openedHandle == 0L) {
                     if (dup >= 0) NativeVault.memClose(dup)
                 } else {
                     memoryVault = dup
                 }
-                handle
+                openedHandle
             }.getOrDefault(0L)
             if (opened == 0L) {
                 openError = t.openFailed
@@ -1749,11 +1892,23 @@ private fun SettingsDialog(
 
                 HorizontalDivider(color = Color(0xFF1C2A44))
                 Button(onClick = onCheckUpdate, modifier = Modifier.fillMaxWidth()) {
-                    Text("Проверить обновление", fontSize = 11.sp)
+                    Text(
+                        if (lang == Lang.En) "Check for updates" else "Проверить обновления",
+                        fontSize = 11.sp,
+                    )
                 }
                 if (updateStatus.isNotBlank()) {
                     Text(updateStatus, fontSize = 10.sp, color = Muted)
                 }
+                Text(
+                    if (lang == Lang.En) {
+                        "Downloads the official APK from GitHub Releases and verifies its SHA-256."
+                    } else {
+                        "Скачивает официальный APK с GitHub Releases и проверяет SHA-256."
+                    },
+                    fontSize = 9.sp,
+                    color = Faint,
+                )
 
                 HorizontalDivider(color = Color(0xFF1C2A44))
                 Text("Масштаб интерфейса", fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -1958,14 +2113,34 @@ private data class MediaPreview(
     val path: String = "",
 )
 
+private data class PdfPreview(
+    val name: String,
+    val bytes: ByteArray,
+)
+
 private fun mediaMime(name: String): String? = when (
     name.substringAfterLast('.').lowercase()
 ) {
     "jpg", "jpeg", "jpe", "png", "webp", "gif", "bmp", "heic", "heif", "avif" -> "image/*"
     "mp4", "m4v", "mov", "avi", "mkv", "webm", "flv", "wmv", "3gp", "ts", "mpg", "mpeg" -> "video/*"
     "mp3", "wav", "ogg", "opus", "m4a", "aac", "flac", "wma", "aiff", "mid", "midi" -> "audio/*"
+    "pdf" -> "application/pdf"
     else -> null
 }
+
+private fun fileMime(name: String): String = mediaMime(name)
+    ?: when (name.substringAfterLast('.').lowercase()) {
+        "txt", "md", "log", "json", "xml", "csv", "tsv", "ini", "cfg", "toml" -> "text/plain"
+        "zip" -> "application/zip"
+        "doc" -> "application/msword"
+        "docx" -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        "xls" -> "application/vnd.ms-excel"
+        "xlsx" -> "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        "ppt" -> "application/vnd.ms-powerpoint"
+        "pptx" -> "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+        "epub" -> "application/epub+zip"
+        else -> "application/octet-stream"
+    }
 
 @Composable
 private fun VaultBrowser(
@@ -1982,18 +2157,24 @@ private fun VaultBrowser(
     var error by remember { mutableStateOf<String?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
     var query by remember { mutableStateOf("") }
+    var sortBySize by remember { mutableStateOf(false) }
+    var selectMode by remember { mutableStateOf(false) }
+    var selectedPaths by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var confirmBulkDelete by remember { mutableStateOf(false) }
     var previewTitle by remember { mutableStateOf("") }
     var previewPath by remember { mutableStateOf("") }
     var editing by remember { mutableStateOf(false) }
     var editText by remember { mutableStateOf("") }
     var previewOffset by remember { mutableStateOf(Offset.Zero) }
     var media by remember { mutableStateOf<MediaPreview?>(null) }
+    var pdf by remember { mutableStateOf<PdfPreview?>(null) }
     var mediaFile by remember { mutableStateOf<java.io.File?>(null) }
     var mediaFd by remember { mutableStateOf(-1) }
     DisposableEffect(Unit) {
         onDispose {
             mediaFile?.let { wipeFile(it) }
             if (mediaFd > 0) runCatching { NativeVault.memClose(mediaFd) }
+            pdf?.bytes?.fill(0)
         }
     }
     var preview by remember { mutableStateOf<String?>(null) }
@@ -2054,10 +2235,18 @@ private fun VaultBrowser(
         }
     }
 
-    val entries = remember(prefix, tick, query) {
-        runCatching { parseEntries(NativeVault.list(handle, prefix)) }
+    val entries = remember(prefix, tick, query, sortBySize) {
+        val filtered = runCatching { parseEntries(NativeVault.list(handle, prefix)) }
             .getOrDefault(emptyList())
             .filter { query.isBlank() || it.name.contains(query, ignoreCase = true) }
+        filtered.sortedWith(
+            if (sortBySize) {
+                compareByDescending<VaultEntry> { it.isDir }.thenByDescending { it.size }
+            } else {
+                compareByDescending<VaultEntry> { it.isDir }
+                    .thenBy { it.name.lowercase() }
+            },
+        )
     }
     val stats = remember(handle, tick) {
         runCatching { parseStats(NativeVault.info(handle)) }.getOrNull()
@@ -2152,6 +2341,68 @@ private fun VaultBrowser(
             }
         }
 
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            TextButton(onClick = {
+                selectMode = !selectMode
+                selectedPaths = emptySet()
+            }) {
+                Text(
+                    if (selectMode) {
+                        tr(context, "Отмена", "Cancel")
+                    } else {
+                        tr(context, "Выбрать", "Select")
+                    },
+                    color = if (selectMode) Danger else Cyan,
+                    fontSize = 12.sp,
+                )
+            }
+            if (selectMode) {
+                TextButton(onClick = {
+                    selectedPaths = if (selectedPaths.size == entries.size) {
+                        emptySet()
+                    } else {
+                        entries.map { it.path }.toSet()
+                    }
+                }) {
+                    Text(
+                        if (selectedPaths.size == entries.size) {
+                            tr(context, "Снять всё", "Clear all")
+                        } else {
+                            tr(context, "Выбрать всё", "Select all")
+                        },
+                        color = Violet,
+                        fontSize = 12.sp,
+                    )
+                }
+                TextButton(
+                    enabled = selectedPaths.isNotEmpty(),
+                    onClick = { confirmBulkDelete = true },
+                ) {
+                    Text(
+                        tr(context, "Удалить (${selectedPaths.size})", "Delete (${selectedPaths.size})"),
+                        color = Danger,
+                        fontSize = 12.sp,
+                    )
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = { sortBySize = !sortBySize }) {
+                Text(
+                    if (sortBySize) {
+                        tr(context, "по размеру", "by size")
+                    } else {
+                        tr(context, "по имени", "by name")
+                    },
+                    color = Muted,
+                    fontSize = 11.sp,
+                )
+            }
+        }
+
         if (tree.isNotEmpty()) {
             Text("📁 /", fontSize = 12.sp, color = Cyan, fontFamily = FontFamily.Monospace)
             tree.forEach { node ->
@@ -2184,59 +2435,81 @@ private fun VaultBrowser(
                     .fillMaxWidth()
                     .clickable {
                         error = null
+                        if (selectMode) {
+                            selectedPaths = if (entry.path in selectedPaths) {
+                                selectedPaths - entry.path
+                            } else {
+                                selectedPaths + entry.path
+                            }
+                            return@clickable
+                        }
                         if (entry.isDir) {
                             prefix = entry.path
-                        } else {
-                            val data = runCatching { NativeVault.read(handle, entry.path) }
-                                .getOrNull()
-                            if (data == null) {
-                                error = t.readFailed
-                            } else {
-                                val mime = mediaMime(entry.name)
-                                if (mediaPreview && mime != null) {
-                                    val path = if (
-                                        mime.startsWith("video/") || mime.startsWith("audio/")
-                                    ) {
-                                        if (mediaStorage == "ram") {
-                                            val fd = runCatching {
-                                                NativeVault.memCreate(data)
-                                            }.getOrDefault(-1)
-                                            if (fd > 0) {
-                                                mediaFd = fd
-                                                "/proc/self/fd/$fd"
-                                            } else {
-                                                ""
-                                            }
-                                        } else {
-                                            val file = java.io.File(
-                                                context.cacheDir,
-                                                "media-${System.currentTimeMillis()}-${entry.name}",
-                                            )
-                                            runCatching {
-                                                file.writeBytes(data)
-                                                mediaFile = file
-                                                file.path
-                                            }.getOrDefault("")
-                                        }
+                            return@clickable
+                        }
+                        if (entry.size > 1024L * 1024L * 1024L) {
+                            error = tr(
+                                context,
+                                "Файл больше 1 ГиБ: откройте его через экспорт, чтобы не загружать память.",
+                                "This file is larger than 1 GiB. Export it instead of loading it into memory.",
+                            )
+                            return@clickable
+                        }
+                        val data = runCatching { NativeVault.read(handle, entry.path) }
+                            .getOrNull()
+                        if (data == null) {
+                            error = t.readFailed
+                            return@clickable
+                        }
+                        val mime = mediaMime(entry.name)
+                        if (mime == "application/pdf") {
+                            pdf?.bytes?.fill(0)
+                            pdf = PdfPreview(entry.name, data)
+                            media = null
+                            preview = null
+                        } else if (mediaPreview && mime != null) {
+                            val path = if (
+                                mime.startsWith("video/") || mime.startsWith("audio/")
+                            ) {
+                                if (mediaStorage == "ram") {
+                                    val fd = runCatching {
+                                        NativeVault.memCreate(data)
+                                    }.getOrDefault(-1)
+                                    if (fd > 0) {
+                                        mediaFd = fd
+                                        "/proc/self/fd/$fd"
                                     } else {
                                         ""
                                     }
-                                    media = MediaPreview(entry.name, mime, data, path)
-                                    preview = null
                                 } else {
-                                    previewTitle = entry.name
-                                    previewPath = entry.path
-                                    editText = String(data, Charsets.UTF_8)
-                                    editing = false
-                                    preview = when {
-                                        data.size > maxPreviewMb.toLong() * 1024L * 1024L ||
-                                            data.take(8192).any { it == 0.toByte() } ->
-                                            t.binaryFile
-                                        else -> String(data, Charsets.UTF_8)
-                                            .takeIf { !it.contains('\uFFFD') }
-                                            ?: t.binaryFile
-                                    }
+                                    val file = java.io.File(
+                                        context.cacheDir,
+                                        "media-${System.currentTimeMillis()}-${entry.name}",
+                                    )
+                                    runCatching {
+                                        file.writeBytes(data)
+                                        mediaFile = file
+                                        file.path
+                                    }.getOrDefault("")
                                 }
+                            } else {
+                                ""
+                            }
+                            media = MediaPreview(entry.name, mime, data, path)
+                            preview = null
+                            pdf = null
+                        } else {
+                            previewTitle = entry.name
+                            previewPath = entry.path
+                            editText = String(data, Charsets.UTF_8)
+                            editing = false
+                            preview = when {
+                                data.size > maxPreviewMb.toLong() * 1024L * 1024L ||
+                                    data.take(8192).any { it == 0.toByte() } ->
+                                    t.binaryFile
+                                else -> String(data, Charsets.UTF_8)
+                                    .takeIf { !it.contains('\uFFFD') }
+                                    ?: t.binaryFile
                             }
                         }
                     },
@@ -2246,6 +2519,18 @@ private fun VaultBrowser(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
+                    if (selectMode) {
+                        Checkbox(
+                            checked = entry.path in selectedPaths,
+                            onCheckedChange = { checked ->
+                                selectedPaths = if (checked) {
+                                    selectedPaths + entry.path
+                                } else {
+                                    selectedPaths - entry.path
+                                }
+                            },
+                        )
+                    }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(
                             entry.name,
@@ -2301,6 +2586,167 @@ private fun VaultBrowser(
         }
     }
 
+    if (confirmBulkDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmBulkDelete = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    var removed = 0
+                    selectedPaths.forEach { path ->
+                        if (NativeVault.remove(handle, path) == 1) removed++
+                    }
+                    confirmBulkDelete = false
+                    selectedPaths = emptySet()
+                    selectMode = false
+                    tick++
+                    notice = tr(
+                        context,
+                        "Удалено: $removed",
+                        "Removed: $removed",
+                    )
+                }) {
+                    Text(tr(context, "Удалить", "Delete"), color = Danger)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmBulkDelete = false }) {
+                    Text(tr(context, "Отмена", "Cancel"), color = Muted)
+                }
+            },
+            title = { Text(tr(context, "Удалить выбранное?", "Delete selected?")) },
+            text = {
+                Text(
+                    tr(
+                        context,
+                        "Будет удалено объектов: ${selectedPaths.size}. Папки удаляются вместе с содержимым.",
+                        "Items to remove: ${selectedPaths.size}. Folders are removed with their contents.",
+                    ),
+                )
+            },
+        )
+    }
+
+    pdf?.let { item ->
+        Dialog(onDismissRequest = {
+            item.bytes.fill(0)
+            pdf = null
+        }) {
+            Surface(shape = RoundedCornerShape(16.dp), color = SurfaceDark) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(item.name, color = Cyan, modifier = Modifier.weight(1f))
+                        TextButton(onClick = {
+                            item.bytes.fill(0)
+                            pdf = null
+                        }) { Text(t.close) }
+                    }
+                    AndroidView(
+                        factory = { ctx ->
+                            ScrollView(ctx).apply {
+                                addView(
+                                    LinearLayout(ctx).apply {
+                                        orientation = LinearLayout.VERTICAL
+                                        val file = java.io.File(
+                                            ctx.cacheDir,
+                                            "pdf-${System.currentTimeMillis()}.pdf",
+                                        )
+                                        try {
+                                            file.writeBytes(item.bytes)
+                                            ParcelFileDescriptor.open(
+                                                file,
+                                                ParcelFileDescriptor.MODE_READ_ONLY,
+                                            ).use { descriptor ->
+                                                PdfRenderer(descriptor).use { renderer ->
+                                                    val count = minOf(renderer.pageCount, 10)
+                                                    for (index in 0 until count) {
+                                                        renderer.openPage(index).use { page ->
+                                                            val width = 900
+                                                            val height = (
+                                                                width.toFloat() *
+                                                                    page.height /
+                                                                    page.width.coerceAtLeast(1)
+                                                                ).toInt().coerceAtLeast(1)
+                                                            val bitmap =
+                                                                android.graphics.Bitmap.createBitmap(
+                                                                    width,
+                                                                    height,
+                                                                    android.graphics.Bitmap.Config.ARGB_8888,
+                                                                )
+                                                            bitmap.eraseColor(
+                                                                android.graphics.Color.WHITE,
+                                                            )
+                                                            page.render(
+                                                                bitmap,
+                                                                null,
+                                                                null,
+                                                                PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY,
+                                                            )
+                                                            addView(
+                                                                ImageView(ctx).apply {
+                                                                    setImageBitmap(bitmap)
+                                                                    adjustViewBounds = true
+                                                                    scaleType =
+                                                                        ImageView.ScaleType.FIT_CENTER
+                                                                    layoutParams =
+                                                                        LinearLayout.LayoutParams(
+                                                                            ViewGroup.LayoutParams.MATCH_PARENT,
+                                                                            ViewGroup.LayoutParams.WRAP_CONTENT,
+                                                                        )
+                                                                },
+                                                            )
+                                                        }
+                                                    }
+                                                    if (renderer.pageCount > count) {
+                                                        addView(
+                                                            android.widget.TextView(ctx).apply {
+                                                                text = tr(
+                                                                    ctx,
+                                                                    "Показаны первые $count страниц из ${renderer.pageCount}.",
+                                                                    "Showing the first $count of ${renderer.pageCount} pages.",
+                                                                )
+                                                            },
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        } catch (failure: Throwable) {
+                                            addView(
+                                                android.widget.TextView(ctx).apply {
+                                                    text = tr(
+                                                        ctx,
+                                                        "Не удалось отрисовать PDF: ${failure.message ?: "ошибка"}",
+                                                        "Cannot render this PDF: ${failure.message ?: "error"}",
+                                                    )
+                                                },
+                                            )
+                                        } finally {
+                                            file.delete()
+                                        }
+                                    },
+                                )
+                            }
+                        },
+                        modifier = Modifier.heightIn(max = 600.dp).fillMaxWidth(),
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                    ) {
+                        TextButton(onClick = {
+                            openExternally(context, item.name, item.bytes)
+                            item.bytes.fill(0)
+                            pdf = null
+                        }) {
+                            Text(
+                                tr(context, "Открыть с помощью…", "Open with…"),
+                                color = Cyan,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
     preview?.let { text ->
         Dialog(onDismissRequest = { preview = null }) {
             Surface(
@@ -2402,6 +2848,34 @@ private fun VaultBrowser(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.End,
                     ) {
+                        TextButton(onClick = {
+                            val data = runCatching {
+                                NativeVault.read(handle, previewPath)
+                            }.getOrNull()
+                            if (data == null) {
+                                error = t.readFailed
+                            } else {
+                                if (openExternally(context, previewTitle, data)) {
+                                    notice = tr(
+                                        context,
+                                        "Открываю во внешнем приложении…",
+                                        "Opening in another app…",
+                                    )
+                                } else {
+                                    error = tr(
+                                        context,
+                                        "Нет приложения для этого формата.",
+                                        "No app can open this format.",
+                                    )
+                                }
+                                data.fill(0)
+                            }
+                        }) {
+                            Text(
+                                tr(context, "Открыть с помощью…", "Open with…"),
+                                color = Violet,
+                            )
+                        }
                         TextButton(onClick = {
                             runCatching {
                                 val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE)
@@ -2618,4 +3092,125 @@ private fun displayName(context: Context, uri: Uri): String {
             }
     }
     return uri.lastPathSegment ?: "vault.spv"
+}
+
+private fun tr(context: Context, ru: String, en: String): String =
+    if (loadLang(context) == Lang.Ru) ru else en
+
+private fun signatureBytes(info: android.content.pm.PackageInfo?): ByteArray? {
+    if (info == null) return null
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        val signers = info.signingInfo?.apkContentsSigners
+        if (!signers.isNullOrEmpty()) return signers[0].toByteArray()
+    }
+    @Suppress("DEPRECATION")
+    val signatures = info.signatures
+    return signatures?.firstOrNull()?.toByteArray()
+}
+
+private fun versionParts(value: String): List<Int> =
+    value.trim().removePrefix("v").substringBefore('-').split('.')
+        .map { it.toIntOrNull() ?: 0 }
+
+private fun isNewerVersion(remote: String, local: String): Boolean {
+    val left = versionParts(remote)
+    val right = versionParts(local)
+    for (index in 0 until maxOf(left.size, right.size)) {
+        val a = left.getOrElse(index) { 0 }
+        val b = right.getOrElse(index) { 0 }
+        if (a != b) return a > b
+    }
+    return false
+}
+
+private fun httpText(url: String): String {
+    val connection = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {
+        connectTimeout = 15_000
+        readTimeout = 30_000
+        instanceFollowRedirects = true
+        setRequestProperty("User-Agent", "SecretPiece-Android")
+        setRequestProperty("Accept", "application/vnd.github+json")
+    }
+    return try {
+        val code = connection.responseCode
+        if (code !in 200..299) error("HTTP $code")
+        connection.inputStream.bufferedReader().use { it.readText() }
+    } finally {
+        connection.disconnect()
+    }
+}
+
+private fun downloadFile(url: String, target: java.io.File, onProgress: (Int) -> Unit) {
+    val connection = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {
+        connectTimeout = 20_000
+        readTimeout = 60_000
+        instanceFollowRedirects = true
+        setRequestProperty("User-Agent", "SecretPiece-Android")
+    }
+    try {
+        val code = connection.responseCode
+        if (code !in 200..299) error("HTTP $code")
+        val total = connection.contentLengthLong
+        var read = 0L
+        var last = -1
+        connection.inputStream.use { input ->
+            target.outputStream().use { output ->
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    output.write(buffer, 0, count)
+                    read += count
+                    if (total > 0) {
+                        val percent = (read * 100 / total).toInt().coerceIn(0, 100)
+                        if (percent >= last + 5 || percent == 100) {
+                            last = percent
+                            onProgress(percent)
+                        }
+                    }
+                }
+            }
+        }
+    } finally {
+        connection.disconnect()
+    }
+}
+
+private fun sha256(file: java.io.File): String {
+    val digest = java.security.MessageDigest.getInstance("SHA-256")
+    file.inputStream().use { input ->
+        val buffer = ByteArray(64 * 1024)
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            digest.update(buffer, 0, count)
+        }
+    }
+    return digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
+}
+
+/** Writes a decrypted file to the private cache and hands it to another app. */
+private fun openExternally(context: Context, name: String, bytes: ByteArray): Boolean {
+    val safe = name.replace(Regex("[^A-Za-z0-9._-]"), "_").takeLast(80)
+    val file = java.io.File(
+        context.cacheDir,
+        "open-${System.currentTimeMillis()}-$safe",
+    )
+    return runCatching {
+        file.writeBytes(bytes)
+        val uri = androidx.core.content.FileProvider.getUriForFile(
+            context, "${context.packageName}.fileprovider", file,
+        )
+        val intent = android.content.Intent(android.content.Intent.ACTION_VIEW)
+            .setDataAndType(uri, fileMime(name))
+            .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(
+            android.content.Intent.createChooser(
+                intent,
+                tr(context, "Открыть с помощью", "Open with"),
+            ),
+        )
+        true
+    }.getOrElse { false }
 }

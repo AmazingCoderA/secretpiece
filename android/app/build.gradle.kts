@@ -11,12 +11,27 @@ android {
         applicationId = "dev.secretpiece.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 41
-        versionName = "1.31"
+        versionCode = 42
+        versionName = "1.32.0"
+    }
+
+    signingConfigs {
+        create("release") {
+            // CI injects a stable keystore. Without it, local builds fall back
+            // to the debug key (fine for testing, but not for updates).
+            val storePath = System.getenv("SP_ANDROID_KEYSTORE")
+            if (!storePath.isNullOrBlank() && file(storePath).exists()) {
+                storeFile = file(storePath)
+                storePassword = System.getenv("SP_ANDROID_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("SP_ANDROID_KEY_ALIAS")
+                keyPassword = System.getenv("SP_ANDROID_KEY_PASSWORD")
+            }
+        }
     }
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     composeOptions {
@@ -35,6 +50,14 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
+            val storePath = System.getenv("SP_ANDROID_KEYSTORE")
+            signingConfig = if (
+                !storePath.isNullOrBlank() && file(storePath).exists()
+            ) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
     }
 

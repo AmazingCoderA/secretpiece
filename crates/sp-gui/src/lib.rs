@@ -1205,6 +1205,33 @@ fn is_table_name(name: &str) -> bool {
         .is_some_and(|ext| matches!(ext.to_ascii_lowercase().as_str(), "csv" | "tsv"))
 }
 
+/// Image formats that can be decoded in-process for the preview window.
+fn is_image_name(name: &str) -> bool {
+    name.rsplit('.').next().is_some_and(|ext| {
+        matches!(
+            ext.to_ascii_lowercase().as_str(),
+            "png" | "jpg" | "jpeg" | "jpe" | "gif" | "webp" | "bmp"
+        )
+    })
+}
+
+/// Decodes an image into RGBA bytes. The limit avoids a decompression bomb
+/// exhausting RAM; `image` also validates the dimensions while decoding.
+fn decode_preview_image(data: &[u8]) -> Option<PreviewImage> {
+    let decoded = image::load_from_memory(data).ok()?;
+    if u64::from(decoded.width()) * u64::from(decoded.height()) > 50_000_000 {
+        return None;
+    }
+    let rgba = decoded.to_rgba8();
+    let (width, height) = rgba.dimensions();
+    Some(PreviewImage {
+        width: width as usize,
+        height: height as usize,
+        rgba: rgba.into_raw(),
+        texture: None,
+    })
+}
+
 /// Opens a file with the desktop default application.
 fn open_with_system(path: &Path) -> std::io::Result<()> {
     #[cfg(target_os = "windows")]
@@ -4133,11 +4160,26 @@ struct Preview {
     hex: bool,
     wrap: bool,
     table: bool,
+    image: Option<PreviewImage>,
+}
+
+/// Decoded RGBA pixels for the in-app image viewer.
+struct PreviewImage {
+    width: usize,
+    height: usize,
+    rgba: Vec<u8>,
+    texture: Option<egui::TextureHandle>,
 }
 
 impl Drop for Preview {
     fn drop(&mut self) {
         self.data.fill(0);
+    }
+}
+
+impl Drop for PreviewImage {
+    fn drop(&mut self) {
+        self.rgba.fill(0);
     }
 }
 
@@ -4837,6 +4879,19 @@ impl Browser {
         let name = path.rsplit('/').next().unwrap_or(path).to_owned();
         match self.vault.get(path) {
             Ok(mut data) => {
+                if is_image_name(&name) {
+                    if let Some(image) = decode_preview_image(&data) {
+                        self.preview = Some(Preview {
+                            path: path.to_owned(),
+                            data,
+                            hex: false,
+                            wrap: false,
+                            table: false,
+                            image: Some(image),
+                        });
+                        return;
+                    }
+                }
                 if is_text_name(&name) || preview_text(&data).is_some() {
                     self.preview = Some(Preview {
                         path: path.to_owned(),
@@ -4844,6 +4899,7 @@ impl Browser {
                         hex: false,
                         wrap: true,
                         table: is_table_name(path),
+                        image: None,
                     });
                 } else if self.settings.external_preview {
                     data.fill(0);
@@ -4855,6 +4911,7 @@ impl Browser {
                         hex: true,
                         wrap: true,
                         table: false,
+                        image: None,
                     });
                 }
             }
@@ -4960,6 +5017,7 @@ impl Browser {
     }
 
     #[allow(clippy::too_many_lines)]
+    #[allow(clippy::cast_precision_loss)]
     fn dialogs(&mut self, ui: &mut egui::Ui, lang: Lang) {
         if let Some(name) = self.new_folder.clone() {
             let mut value = name;
@@ -5159,7 +5217,8 @@ impl Browser {
                 .default_size([760.0, 520.0])
                 .show(ui.ctx(), |ui| {
                     let text = preview_text(&preview.data);
-                    let hex = preview.hex || text.is_none();
+                    let has_image = preview.image.is_some();
+                    let hex = !has_image && (preview.hex || text.is_none());
                     ui.horizontal(|ui| {
                         ui.label(RichText::new(&preview.path).strong().color(ink()));
                         ui.label(
@@ -5167,6 +5226,13 @@ impl Browser {
                                 .size(12.0)
                                 .color(muted()),
                         );
+                        if let Some(image) = &preview.image {
+                            ui.label(
+                                RichText::new(format!("{} × {}", image.width, image.height))
+                                    .size(11.0)
+                                    .color(muted()),
+                            );
+                        }
                         if let Some(text) = text {
                             ui.label(
                                 RichText::new(format!(
@@ -5225,7 +5291,25 @@ impl Browser {
                         egui::ScrollArea::both()
                     };
                     scroll.auto_shrink([false, false]).show(ui, |ui| {
-                        if hex {
+                        if let Some(image) = preview.image.as_mut() {
+                            if image.texture.is_none() {
+                                let color = egui::ColorImage::from_rgba_unmultiplied(
+                                    [image.width, image.height],
+                                    &image.rgba,
+                                );
+                                image.texture = Some(ui.ctx().load_texture(
+                                    "secretpiece-preview-image",
+                                    color,
+                                    egui::TextureOptions::LINEAR,
+                                ));
+                            }
+                            if let Some(texture) = &image.texture {
+                                let natural = egui::vec2(image.width as f32, image.height as f32);
+                                let available = ui.available_width().max(64.0);
+                                let scale = (available / natural.x).min(1.0);
+                                ui.add(egui::Image::new((texture.id(), natural * scale)));
+                            }
+                        } else if hex {
                             ui.add(
                                 egui::Label::new(
                                     RichText::new(hex_dump(&preview.data, 16 * 1024))
@@ -6077,6 +6161,29 @@ mod tests {
         assert!(!is_text_name("book.epub"));
         assert!(!is_text_name("photo.jpg"));
         assert!(!is_text_name("movie.mp4"));
+    }
+
+    #[test]
+    fn image_extensions_use_the_built_in_viewer() {
+        assert!(is_image_name("photo.jpg"));
+        assert!(is_image_name("photo.JPEG"));
+        assert!(is_image_name("anim.gif"));
+        assert!(is_image_name("icon.webp"));
+        assert!(!is_image_name("notes.txt"));
+        assert!(!is_image_name("movie.mp4"));
+        assert!(!is_image_name("archive.png.zip"));
+    }
+
+    #[test]
+    fn png_decodes_into_rgba_preview() {
+        let image = image::RgbaImage::from_pixel(2, 2, image::Rgba([1, 2, 3, 255]));
+        let mut buffer = std::io::Cursor::new(Vec::new());
+        image::DynamicImage::ImageRgba8(image)
+            .write_to(&mut buffer, image::ImageFormat::Png)
+            .expect("encode png");
+        let preview = decode_preview_image(buffer.get_ref()).expect("decode png");
+        assert_eq!((preview.width, preview.height), (2, 2));
+        assert_eq!(&preview.rgba[0..4], &[1, 2, 3, 255]);
     }
 
     #[test]

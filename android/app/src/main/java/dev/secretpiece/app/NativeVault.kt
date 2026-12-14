@@ -51,6 +51,8 @@ object NativeVault {
     external fun verify(handle: Long): Int
     external fun close(handle: Long)
     external fun version(): String
+    /** SemVer of the Rust core, e.g. `1.32.0`; used by the update checker. */
+    external fun versionName(): String
 }
 
 data class VaultEntry(

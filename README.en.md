@@ -28,7 +28,7 @@
 > 🔐 **Your secret, in pieces.** One file. Inside — an encrypted virtual volume with folders and files you can carry on a USB stick and open on any system.
 
 <p align="center">
-  <img src="https://img.shields.io/badge/status-v1.11%20·%20android-9b6bff" alt="status">
+  <img src="https://img.shields.io/badge/status-v1.32%20·%20android-9b6bff" alt="status">
   <img src="https://img.shields.io/badge/Argon2id%20%2B%20XChaCha20%20%2B%20BLAKE3-implemented-2ea043" alt="crypto implemented">
 </p>
 
@@ -45,7 +45,7 @@
 | 🔐 **Ciphers** | XChaCha20-Poly1305 + Argon2id + BLAKE3. Parameters live in the header; changing the scheme requires the future `sp migrate`. |
 | 🗂️ **Formats** | One file with any extension: `.mp4`, `.png`, `.docx`, `.md`, `.opus`… Inside it is always an SPV1 container. |
 | 🚀 **Every platform** | Windows x64/ARM64, macOS universal, Linux x64/ARM64, FreeBSD/OpenBSD/NetBSD, Arch Linux, `.deb`/`.rpm`, Flatpak. |
-| 🤖 **Android** | APK: USB drive over OTG, SAF + JNI, on-device vault creation, RU/EN, disguise, snow/rain/sun. |
+| 🤖 **Android** | APK: USB drive over OTG, SAF + JNI, on-device vault creation, image/audio/video/PDF preview, Open with…, search, sort, multi-select, in-app updates with SHA-256 and signature checks, RU/EN, disguise. |
 | 🛟 **Recoverability** | Two headers, two superblocks, `doctor`, full integrity verification. The Shamir k-of-n core ships in `sp-crypto`; the UI is next. |
 | 🧹 **Secure deletion** | File and free-space shred, container crypto-erase — with an honest report. |
 | 🎨 **Live interface** | Ten themes (Midnight, Neon, Light, Paper, Mint, Sunset, Forest, Sepia, Ocean, Rose), gradient accents, responsive layout, in-vault text/hex preview, drag & drop into the window. |
@@ -98,13 +98,18 @@ xattr -dr com.apple.quarantine ./sp ./secretpiece ./sp-cli
 adb install -r secretpiece-<version>-android.apk
 ```
 
+> **Upgrading from v1.31 or older:** old APKs were debug-signed. Uninstall the
+> app once (your `.spv` files are untouched), then install v1.32+. Future
+> updates install over the top via the in-app checker.
+
 Or enable "Install unknown apps" and open the APK on the phone (Android 8+,
 ARM64). Scenario: USB drive over OTG/USB-C → "Choose container file" → password →
 work with files. A new empty vault is created right there: "Create new vault" →
-password and confirmation → "Save as" to the drive or phone storage. No root, no
-`INTERNET` permission. Settings hold the language, an optional **calculator
-disguise**, a home-screen shortcut, and an ambient background: snow, rain or
-sun. Details: [`docs/ANDROID.md`](docs/ANDROID.md), and on the format itself:
+password and confirmation → "Save as" to the drive or phone storage. No root.
+`INTERNET` is used only for the opt-in GitHub update check; vault data is never
+uploaded. Settings hold the language, an optional **calculator disguise**, a
+home-screen shortcut, and an ambient background: snow, rain or sun. Details:
+[`docs/ANDROID.md`](docs/ANDROID.md), and on the format itself:
 [`docs/SPV.md`](docs/SPV.md).
 
 > The APK talks to the shared core through `sp-ffi`: the SAF descriptor is passed
@@ -381,18 +386,18 @@ Hints are everywhere: in `sp-cli` errors, in `sp-cli df`, in the GUI banner, and
 
 | OS | Ready builds | Status |
 |---|---|---|
-| Windows 10/11 | x64 GUI + CLI, ARM64 CLI | v1.10 |
-| macOS 13+ | universal (Intel + Apple Silicon) GUI + CLI | v1.10 |
-| Android 8+ | APK (SAF + JNI), ARM64/ARMv7 | v1.10 (read + create) |
-| Linux | x64 GUI (glibc), x64/ARM64/ARMv7/RISC-V CLI | v1.10 |
-| Debian / Ubuntu / Fedora | `.deb` and `.rpm` with GUI, menu entry and icon | v1.10 |
-| Flatpak | x64 bundle, sandbox with USB access | v1.10 |
-| Alpine Linux | x64 CLI (musl) | v1.10 |
-| Arch Linux | x64 CLI, pacman package, PKGBUILD, AUR (yay/paru) | v1.10 |
+| Windows 10/11 | x64 GUI + CLI, ARM64 CLI | v1.32 |
+| macOS 13+ | universal (Intel + Apple Silicon) GUI + CLI | v1.32 |
+| Android 8+ | APK (SAF + JNI), ARM64/ARMv7 | v1.32 (preview, updates, multi-select) |
+| Linux | x64 GUI (glibc), x64/ARM64/ARMv7/RISC-V CLI | v1.32 |
+| Debian / Ubuntu / Fedora | `.deb` and `.rpm` with GUI, menu entry and icon | v1.32 |
+| Flatpak | x64 bundle, sandbox with USB access | v1.32 |
+| Alpine Linux | x64 CLI (musl) | v1.32 |
+| Arch Linux | x64 CLI, pacman package, PKGBUILD, AUR (yay/paru) | v1.32 |
 | FreeBSD | x64 (VM build) | experimental |
 | OpenBSD | x64 (VM build) | experimental |
 | NetBSD | x64 (VM build) | experimental |
-| Linux ARMv7 / RISC-V | prebuilt CLI (`linux-armv7-cli`, `linux-riscv64-cli`) | v1.10 |
+| Linux ARMv7 / RISC-V | prebuilt CLI (`linux-armv7-cli`, `linux-riscv64-cli`) | v1.32 |
 | AppImage | portable image | planned |
 
 ## 🛠️ Build and releases

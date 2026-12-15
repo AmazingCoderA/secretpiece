@@ -5074,6 +5074,7 @@ impl Browser {
                 }
                 if is_pdf_name(&name) {
                     if let Some(text) = extract_pdf_text(&data) {
+                        data.fill(0);
                         self.preview = Some(Preview {
                             path: path.to_owned(),
                             data: text.into_bytes(),

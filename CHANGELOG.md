@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.32.1] - 2026-12-15
+
+Patch release for Android preview stability.
+
+### Fixed
+
+- Android refuses to load files larger than 128 MB into the in-memory preview
+  instead of risking an OOM at 1 GiB. Large files remain available through
+  export.
+- Release docs and the English README now describe the v1.32 release-signing
+  migration and the current Android viewer/update features.
+
 ## [1.32.0] - 2026-12-15
 
 Android release/update reliability and viewer pass.

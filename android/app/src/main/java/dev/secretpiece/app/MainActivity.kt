@@ -2447,11 +2447,11 @@ private fun VaultBrowser(
                             prefix = entry.path
                             return@clickable
                         }
-                        if (entry.size > 1024L * 1024L * 1024L) {
+                        if (entry.size > 128L * 1024L * 1024L) {
                             error = tr(
                                 context,
-                                "Файл больше 1 ГиБ: откройте его через экспорт, чтобы не загружать память.",
-                                "This file is larger than 1 GiB. Export it instead of loading it into memory.",
+                                "Файл больше 128 МБ: используйте экспорт, чтобы не загружать его целиком в память.",
+                                "This file is larger than 128 MB. Export it instead of loading it into memory.",
                             )
                             return@clickable
                         }

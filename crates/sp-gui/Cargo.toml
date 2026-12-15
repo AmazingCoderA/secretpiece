@@ -28,6 +28,7 @@ eframe.workspace = true
 rfd.workspace = true
 zeroize.workspace = true
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp"] }
+pdf-extract = "0.12"
 
 [lints]
 workspace = true

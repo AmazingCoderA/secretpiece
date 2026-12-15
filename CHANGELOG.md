@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.33.0] - 2026-12-15
+
+Desktop viewer and shredder release.
+
+### Added
+
+- Desktop: in-memory PDF text extraction, so PDFs can be read without
+  extracting them to disk.
+- Desktop: explicit **Open with…** action. On Windows it opens the native
+  "Open with" chooser; other platforms use the default handler.
+- Desktop: **Shred…** dialog with 1–7 random overwrite passes. The file is
+  streamed chunk-by-chunk and never loaded whole.
+- Desktop: unknown formats open as an in-memory hex view by default. Automatic
+  extraction is now opt-in, so normal viewing leaves no temporary files.
+- Desktop: stale decrypted previews from a crash are wiped on the next launch.
+
+### Changed
+
+- `Vault::shred_with_passes` overwrites every chunk N times before removing the
+  index entry; `shred` remains a one-pass wrapper.
+- The desktop preview limit is 128 MB; larger files require Extract or Shred.
+
 ## [1.32.1] - 2026-12-15
 
 Patch release for Android preview stability.

@@ -361,10 +361,23 @@ impl Vault {
     /// Returns [`ErrorCode::NotFound`] when the path does not exist, or an I/O
     /// error when a chunk cannot be overwritten.
     pub fn shred(&mut self, path: &str) -> Result<(), SpError> {
+        self.shred_with_passes(path, 1)
+    }
+
+    /// Overwrites every chunk of a file (or files in a directory) with fresh
+    /// random bytes `passes` times, flushes the container, then removes the
+    /// index entry. The file is never read into memory as a whole.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ErrorCode::NotFound`] when the path does not exist, or an I/O
+    /// error when a chunk cannot be overwritten.
+    pub fn shred_with_passes(&mut self, path: &str, passes: u32) -> Result<(), SpError> {
         let path = normalize(path)?;
         if path.is_empty() {
             return Err(invalid_path());
         }
+        let passes = passes.clamp(1, 7);
         let entry = self
             .index
             .entries
@@ -382,19 +395,21 @@ impl Vault {
         } else {
             targets.push(entry.chunks);
         }
-        for chunks in &targets {
-            for chunk in chunks {
-                let mut junk = vec![0_u8; chunk.len as usize];
-                sp_crypto::random_into(&mut junk)?;
-                self.file
-                    .seek(SeekFrom::Start(chunk.offset))
-                    .map_err(|error| io_error(&error))?;
-                self.file
-                    .write_all(&junk)
-                    .map_err(|error| io_error(&error))?;
+        for _ in 0..passes {
+            for chunks in &targets {
+                for chunk in chunks {
+                    let mut junk = vec![0_u8; chunk.len as usize];
+                    sp_crypto::random_into(&mut junk)?;
+                    self.file
+                        .seek(SeekFrom::Start(chunk.offset))
+                        .map_err(|error| io_error(&error))?;
+                    self.file
+                        .write_all(&junk)
+                        .map_err(|error| io_error(&error))?;
+                }
             }
+            self.file.sync_all().map_err(|error| io_error(&error))?;
         }
-        self.file.sync_all().map_err(|error| io_error(&error))?;
         self.remove(&path)
     }
 
@@ -889,5 +904,33 @@ mod tests {
         let mut vault = create(&temp);
         let error = vault.shred("nope.bin").unwrap_err();
         assert_eq!(error.code(), ErrorCode::NotFound);
+    }
+
+    #[test]
+    fn multi_pass_shred_removes_the_file_without_reading_it_whole() {
+        let temp = TempVault::new("shred-passes");
+        let mut vault = create(&temp);
+        vault.put("secret.bin", &b"x".repeat(300_000)).unwrap();
+        let chunks = vault.index.entries["secret.bin"].chunks.clone();
+        let before: Vec<Vec<u8>> = chunks
+            .iter()
+            .map(|chunk| {
+                let mut record = vec![0_u8; chunk.len as usize];
+                vault.file.seek(SeekFrom::Start(chunk.offset)).unwrap();
+                vault.file.read_exact(&mut record).unwrap();
+                record
+            })
+            .collect();
+        vault.shred_with_passes("secret.bin", 3).unwrap();
+        assert!(vault.get("secret.bin").is_err());
+        assert_eq!(vault.verify().unwrap().files, 0);
+        // Every chunk must have been overwritten; the ciphertext in the
+        // container must no longer match the bytes read before shredding.
+        for (chunk, old) in chunks.iter().zip(&before) {
+            let mut record = vec![0_u8; chunk.len as usize];
+            vault.file.seek(SeekFrom::Start(chunk.offset)).unwrap();
+            vault.file.read_exact(&mut record).unwrap();
+            assert_ne!(&record, old);
+        }
     }
 }

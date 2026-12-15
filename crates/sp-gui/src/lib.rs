@@ -1185,6 +1185,36 @@ fn preview_dir() -> PathBuf {
     dir
 }
 
+/// Wipes decrypted previews left behind by a crash or a forced power-off.
+fn cleanup_stale_previews() {
+    // Never touch a user-selected custom folder; it may contain real files.
+    if PREVIEW_ROOT
+        .read()
+        .unwrap_or_else(PoisonError::into_inner)
+        .is_some()
+    {
+        return;
+    }
+    let Ok(entries) = std::fs::read_dir(preview_dir()) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if !path.is_file() {
+            continue;
+        }
+        let stale = entry
+            .metadata()
+            .ok()
+            .and_then(|meta| meta.modified().ok())
+            .and_then(|modified| modified.elapsed().ok())
+            .is_none_or(|age| age.as_secs() > 60 * 60);
+        if stale {
+            wipe_temp(&path, wipe_passes());
+        }
+    }
+}
+
 /// Extensions that are always shown inside the app, never extracted.
 fn is_text_name(name: &str) -> bool {
     const TEXT: &[&str] = &[
@@ -1203,6 +1233,23 @@ fn is_table_name(name: &str) -> bool {
     name.rsplit('.')
         .next()
         .is_some_and(|ext| matches!(ext.to_ascii_lowercase().as_str(), "csv" | "tsv"))
+}
+
+fn is_pdf_name(name: &str) -> bool {
+    name.rsplit('.')
+        .next()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("pdf"))
+}
+
+/// Extracts selectable text from a PDF entirely in memory. Layout and images
+/// are not preserved; this is a fallback preview, not a PDF renderer.
+fn extract_pdf_text(data: &[u8]) -> Option<String> {
+    let text = pdf_extract::extract_text_from_mem(data).ok()?;
+    if text.trim().is_empty() {
+        None
+    } else {
+        Some(text)
+    }
 }
 
 /// Image formats that can be decoded in-process for the preview window.
@@ -1258,6 +1305,7 @@ fn open_url(url: &str) -> std::io::Result<()> {
 }
 
 /// Opens a file with the desktop default application.
+#[cfg_attr(target_os = "windows", allow(dead_code))]
 fn open_with_system(path: &Path) -> std::io::Result<()> {
     #[cfg(target_os = "windows")]
     {
@@ -1280,6 +1328,25 @@ fn open_with_system(path: &Path) -> std::io::Result<()> {
             .arg(path)
             .spawn()
             .map(|_| ())
+    }
+}
+
+/// Opens the OS "Open with…" chooser when the platform provides one.
+///
+/// Windows has a native chooser (`OpenAs_RunDLL`); macOS and Linux fall back to
+/// the default handler because there is no portable chooser API.
+fn open_with_chooser(path: &Path) -> std::io::Result<()> {
+    #[cfg(target_os = "windows")]
+    {
+        std::process::Command::new("rundll32.exe")
+            .arg("shell32.dll,OpenAs_RunDLL")
+            .arg(path)
+            .spawn()
+            .map(|_| ())
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        open_with_system(path)
     }
 }
 
@@ -2143,6 +2210,7 @@ impl App {
             .and_then(|value| value.parse().ok())
             .unwrap_or(3_u32);
         set_wipe_passes(wipe);
+        cleanup_stale_previews();
         let remote = cc
             .storage
             .and_then(|storage| storage.get_string("remote"))
@@ -4102,6 +4170,8 @@ struct Browser {
     status: Option<Status>,
     new_folder: Option<String>,
     pending_delete: Option<String>,
+    pending_shred: Option<String>,
+    shred_passes: u32,
     pending_add: Option<PendingAdd>,
     pending_external: Option<String>,
     preview: Option<Preview>,
@@ -4129,7 +4199,9 @@ struct ContainerSettings {
 impl Default for ContainerSettings {
     fn default() -> Self {
         Self {
-            external_preview: true,
+            // Unknown formats open in the built-in hex/text viewer by default.
+            // Extracting to a temporary file is an explicit "Open with…" action.
+            external_preview: false,
             preview_root: String::new(),
             auto_sync: true,
             remote_path: String::new(),
@@ -4252,6 +4324,8 @@ impl Browser {
             status: None,
             new_folder: None,
             pending_delete: None,
+            pending_shred: None,
+            shred_passes: 3,
             pending_add: None,
             pending_external: None,
             preview: None,
@@ -4701,6 +4775,44 @@ impl Browser {
             }
             if ui
                 .add_enabled(
+                    selected_file.is_some(),
+                    egui::Button::new(
+                        RichText::new(lang.t("Открыть как…", "Open with…")).size(13.0),
+                    )
+                    .fill(card_bg())
+                    .stroke(Stroke::new(1.0_f32, line()))
+                    .corner_radius(9)
+                    .min_size(egui::vec2(0.0, 32.0)),
+                )
+                .on_hover_text(lang.t(
+                    "Временная копия для внешнего приложения; удаляется при блокировке/выходе.",
+                    "Temporary copy for an external app; wiped on lock/exit.",
+                ))
+                .clicked()
+            {
+                if let Some(path) = selected_file.clone() {
+                    self.open_external(&path, lang);
+                }
+            }
+            if ui
+                .add_enabled(
+                    selected.is_some(),
+                    egui::Button::new(
+                        RichText::new(lang.t("Уничтожить…", "Shred…"))
+                            .size(13.0)
+                            .color(danger()),
+                    )
+                    .fill(card_bg())
+                    .stroke(Stroke::new(1.0_f32, line()))
+                    .corner_radius(9)
+                    .min_size(egui::vec2(0.0, 32.0)),
+                )
+                .clicked()
+            {
+                self.pending_shred.clone_from(&selected);
+            }
+            if ui
+                .add_enabled(
                     selected.is_some(),
                     egui::Button::new(
                         RichText::new(lang.t("Удалить", "Delete"))
@@ -4928,6 +5040,23 @@ impl Browser {
 
     fn open_preview(&mut self, path: &str, lang: Lang) {
         let name = path.rsplit('/').next().unwrap_or(path).to_owned();
+        let size = self
+            .entries
+            .iter()
+            .find(|entry| entry.path == path)
+            .map_or(0, |entry| entry.size);
+        if size > 128 * 1024 * 1024 {
+            self.status = Some(Status {
+                text: lang
+                    .t(
+                        "Файл больше 128 МБ: используйте «Извлечь» или «Уничтожить», чтобы не загружать его в память.",
+                        "This file is larger than 128 MB: use Extract or Shred instead of loading it into memory.",
+                    )
+                    .to_owned(),
+                error: true,
+            });
+            return;
+        }
         match self.vault.get(path) {
             Ok(mut data) => {
                 if is_image_name(&name) {
@@ -4939,6 +5068,19 @@ impl Browser {
                             wrap: false,
                             table: false,
                             image: Some(image),
+                        });
+                        return;
+                    }
+                }
+                if is_pdf_name(&name) {
+                    if let Some(text) = extract_pdf_text(&data) {
+                        self.preview = Some(Preview {
+                            path: path.to_owned(),
+                            data: text.into_bytes(),
+                            hex: false,
+                            wrap: true,
+                            table: false,
+                            image: None,
                         });
                         return;
                     }
@@ -4993,7 +5135,7 @@ impl Browser {
         let temp = preview_dir().join(format!("{}-{stamp}-{safe}", std::process::id()));
         match self.vault.get(path) {
             Ok(mut data) => {
-                let result = std::fs::write(&temp, &data).and_then(|()| open_with_system(&temp));
+                let result = std::fs::write(&temp, &data).and_then(|()| open_with_chooser(&temp));
                 data.fill(0);
                 match result {
                     Ok(()) => {
@@ -5171,6 +5313,101 @@ impl Browser {
                 }
             } else if cancel {
                 self.pending_add = None;
+            }
+        }
+
+        if let Some(target) = self.pending_shred.clone() {
+            let mut open = true;
+            let mut confirm = false;
+            let mut cancel = false;
+            egui::Window::new(lang.t("Уничтожить безвозвратно", "Shred permanently"))
+                .open(&mut open)
+                .collapsible(false)
+                .resizable(false)
+                .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
+                .default_width(500.0)
+                .show(ui.ctx(), |ui| {
+                    ui.label(
+                        RichText::new(lang.t(
+                            "Файл не загружается в память: его чанки перезаписываются случайными байтами, затем запись удаляется из индекса.",
+                            "The file is never loaded into memory: its chunks are overwritten with random bytes, then the index entry is removed.",
+                        ))
+                        .size(11.5)
+                        .color(muted()),
+                    );
+                    ui.add_space(6.0);
+                    ui.label(RichText::new(&target).monospace().color(ink()));
+                    ui.add_space(6.0);
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new(lang.t("Проходов:", "Passes:")).size(12.0));
+                        ui.add(
+                            egui::DragValue::new(&mut self.shred_passes)
+                                .range(1..=7)
+                                .speed(0.1),
+                        );
+                        ui.label(
+                            RichText::new(lang.t(
+                                "1–7 перезаписей, затем удаление",
+                                "1–7 overwrites, then delete",
+                            ))
+                            .size(10.5)
+                            .color(muted()),
+                        );
+                    });
+                    ui.add_space(4.0);
+                    ui.label(
+                        RichText::new(lang.t(
+                            "На flash/SSD wear leveling может сохранить старые блоки; это best-effort.",
+                            "On flash/SSD, wear levelling may retain old blocks; this is best-effort.",
+                        ))
+                        .size(10.0)
+                        .color(danger()),
+                    );
+                    ui.add_space(8.0);
+                    ui.horizontal(|ui| {
+                        if ui
+                            .add(
+                                egui::Button::new(
+                                    RichText::new(lang.t("Уничтожить", "Shred"))
+                                        .color(on_accent()),
+                                )
+                                .fill(danger())
+                                .corner_radius(8),
+                            )
+                            .clicked()
+                        {
+                            confirm = true;
+                        }
+                        if ui.button(lang.t("Отмена", "Cancel")).clicked() {
+                            cancel = true;
+                        }
+                    });
+                });
+            if confirm {
+                let passes = self.shred_passes;
+                match self.vault.shred_with_passes(&target, passes) {
+                    Ok(()) => {
+                        self.refresh();
+                        self.status = Some(Status {
+                            text: match lang {
+                                Lang::Ru => format!("Уничтожено: {target} ({passes} проход(ов))"),
+                                Lang::En => {
+                                    format!("Shredded: {target} ({passes} pass(es))")
+                                }
+                            },
+                            error: false,
+                        });
+                    }
+                    Err(error) => {
+                        self.status = Some(Status {
+                            text: describe(lang, &error),
+                            error: true,
+                        });
+                    }
+                }
+                self.pending_shred = None;
+            } else if cancel || !open {
+                self.pending_shred = None;
             }
         }
 
@@ -5562,10 +5799,18 @@ impl Browser {
                     ui.checkbox(
                         &mut self.settings.external_preview,
                         RichText::new(lang.t(
-                            "Открывать нетекстовые файлы во внешнем приложении",
-                            "Open non-text files in an external app",
+                            "Автоматически распаковывать незнакомые форматы",
+                            "Auto-extract unknown formats",
                         ))
                         .size(12.0),
+                    );
+                    ui.label(
+                        RichText::new(lang.t(
+                            "По умолчанию выключено: неизвестные файлы показываются как hex в памяти. Автовыгрузка создаёт временную копию — лучше использовать «Открыть как…» вручную.",
+                            "Off by default: unknown files open as in-memory hex. Auto-extraction creates a temporary copy; prefer the explicit \"Open with…\" action.",
+                        ))
+                        .size(10.0)
+                        .color(muted()),
                     );
                     ui.add_space(4.0);
                     ui.label(
@@ -6212,6 +6457,15 @@ mod tests {
         assert!(!is_text_name("book.epub"));
         assert!(!is_text_name("photo.jpg"));
         assert!(!is_text_name("movie.mp4"));
+    }
+
+    #[test]
+    fn pdf_names_use_the_in_memory_text_viewer() {
+        assert!(is_pdf_name("report.pdf"));
+        assert!(is_pdf_name("REPORT.PDF"));
+        assert!(!is_pdf_name("report.pdf.zip"));
+        assert!(!is_pdf_name("report.txt"));
+        assert!(extract_pdf_text(b"not a pdf").is_none());
     }
 
     #[test]

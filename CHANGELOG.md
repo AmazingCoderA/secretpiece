@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.33.1] - 2026-12-17
+
+Desktop polish.
+
+### Added
+
+- Desktop: **Rename** for files and directory trees, including a dialog and
+  atomic move-with-copy fallback.
+- Desktop: original PDF bytes are zeroized after in-memory text extraction.
+
 ## [1.33.0] - 2026-12-15
 
 Desktop viewer and shredder release.

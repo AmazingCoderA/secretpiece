@@ -4171,6 +4171,8 @@ struct Browser {
     new_folder: Option<String>,
     pending_delete: Option<String>,
     pending_shred: Option<String>,
+    rename_target: Option<String>,
+    rename_value: String,
     shred_passes: u32,
     pending_add: Option<PendingAdd>,
     pending_external: Option<String>,
@@ -4325,6 +4327,8 @@ impl Browser {
             new_folder: None,
             pending_delete: None,
             pending_shred: None,
+            rename_target: None,
+            rename_value: String::new(),
             shred_passes: 3,
             pending_add: None,
             pending_external: None,
@@ -4460,6 +4464,91 @@ impl Browser {
         self.checked.clear();
         self.refresh();
         Ok(moved)
+    }
+
+    /// Renames a file or a directory tree without changing its parent.
+    fn rename_path(&mut self, source: &str, new_name: &str, lang: Lang) -> Result<(), String> {
+        let new_name = new_name.trim().trim_matches('/');
+        if new_name.is_empty()
+            || new_name == "."
+            || new_name == ".."
+            || new_name.contains('/')
+            || new_name.contains('\0')
+        {
+            return Err(lang
+                .t("Недопустимое имя файла.", "Invalid file name.")
+                .to_owned());
+        }
+        let parent = source.rsplit_once('/').map(|(parent, _)| parent);
+        let dest = parent.map_or_else(
+            || new_name.to_owned(),
+            |parent| format!("{parent}/{new_name}"),
+        );
+        if dest == source {
+            return Ok(());
+        }
+        let all: Vec<(String, EntryKind)> = self
+            .vault
+            .list(None)
+            .into_iter()
+            .map(|entry| (entry.path, entry.kind))
+            .collect();
+        if all.iter().any(|(path, _)| path == &dest) {
+            return Err(lang
+                .t("Такое имя уже существует.", "That name already exists.")
+                .to_owned());
+        }
+        let kind = all
+            .iter()
+            .find(|(path, _)| path == source)
+            .map(|(_, kind)| *kind)
+            .ok_or_else(|| lang.t("Файл не найден.", "File not found.").to_owned())?;
+        match kind {
+            EntryKind::File => {
+                let mut data = self
+                    .vault
+                    .get(source)
+                    .map_err(|error| describe(lang, &error))?;
+                let put = self.vault.put(&dest, &data);
+                data.fill(0);
+                put.map_err(|error| describe(lang, &error))?;
+                self.vault
+                    .shred(source)
+                    .map_err(|error| describe(lang, &error))?;
+            }
+            EntryKind::Dir => {
+                self.vault
+                    .mkdir(&dest)
+                    .map_err(|error| describe(lang, &error))?;
+                let prefix = format!("{source}/");
+                let children: Vec<(String, EntryKind)> = all
+                    .iter()
+                    .filter(|(path, _)| path.starts_with(prefix.as_str()))
+                    .cloned()
+                    .collect();
+                for (path, child_kind) in children {
+                    let new_path = format!("{dest}{}", &path[source.len()..]);
+                    if child_kind == EntryKind::Dir {
+                        self.vault
+                            .mkdir(&new_path)
+                            .map_err(|error| describe(lang, &error))?;
+                    } else {
+                        let mut data = self
+                            .vault
+                            .get(&path)
+                            .map_err(|error| describe(lang, &error))?;
+                        let put = self.vault.put(&new_path, &data);
+                        data.fill(0);
+                        put.map_err(|error| describe(lang, &error))?;
+                    }
+                }
+                self.vault
+                    .remove(source)
+                    .map_err(|error| describe(lang, &error))?;
+            }
+        }
+        self.refresh();
+        Ok(())
     }
 
     #[allow(clippy::too_many_lines)]
@@ -4742,6 +4831,25 @@ impl Browser {
                 self.move_open = true;
             }
             let selected = self.selected.clone();
+            if ui
+                .add_enabled(
+                    selected.is_some(),
+                    egui::Button::new(RichText::new(lang.t("Переименовать", "Rename")).size(13.0))
+                        .fill(card_bg())
+                        .stroke(Stroke::new(1.0_f32, line()))
+                        .corner_radius(9)
+                        .min_size(egui::vec2(0.0, 32.0)),
+                )
+                .clicked()
+            {
+                if let Some(path) = selected.clone() {
+                    path.rsplit('/')
+                        .next()
+                        .unwrap_or(&path)
+                        .clone_into(&mut self.rename_value);
+                    self.rename_target = Some(path);
+                }
+            }
             let selected_file = self.selected_file().map(ToOwned::to_owned);
             if ui
                 .add_enabled(
@@ -5314,6 +5422,66 @@ impl Browser {
                 }
             } else if cancel {
                 self.pending_add = None;
+            }
+        }
+
+        if let Some(source) = self.rename_target.clone() {
+            let mut value = self.rename_value.clone();
+            let mut open = true;
+            let mut confirm = false;
+            let mut cancel = false;
+            egui::Window::new(lang.t("Переименовать", "Rename"))
+                .open(&mut open)
+                .collapsible(false)
+                .resizable(false)
+                .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
+                .default_width(460.0)
+                .show(ui.ctx(), |ui| {
+                    ui.label(RichText::new(&source).monospace().color(muted()));
+                    ui.add_space(4.0);
+                    let response = ui.add(
+                        egui::TextEdit::singleline(&mut value)
+                            .hint_text(lang.t("новое имя", "new name"))
+                            .desired_width(360.0),
+                    );
+                    response.request_focus();
+                    if response.lost_focus()
+                        && ui.input(|input| input.key_pressed(egui::Key::Enter))
+                    {
+                        confirm = true;
+                    }
+                    ui.add_space(8.0);
+                    ui.horizontal(|ui| {
+                        if ui.button(lang.t("Переименовать", "Rename")).clicked() {
+                            confirm = true;
+                        }
+                        if ui.button(lang.t("Отмена", "Cancel")).clicked() {
+                            cancel = true;
+                        }
+                    });
+                });
+            self.rename_value.clone_from(&value);
+            if confirm {
+                match self.rename_path(&source, &value, lang) {
+                    Ok(()) => {
+                        self.status = Some(Status {
+                            text: match lang {
+                                Lang::Ru => format!("Переименовано: {source} → {value}"),
+                                Lang::En => format!("Renamed: {source} → {value}"),
+                            },
+                            error: false,
+                        });
+                    }
+                    Err(error) => {
+                        self.status = Some(Status {
+                            text: error,
+                            error: true,
+                        });
+                    }
+                }
+                self.rename_target = None;
+            } else if cancel || !open {
+                self.rename_target = None;
             }
         }
 

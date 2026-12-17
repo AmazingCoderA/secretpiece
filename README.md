@@ -36,7 +36,7 @@
 - **Ничего не уходит в облако.** Ни телеметрии, ни аккаунтов, ни фоновых сервисов.
 
 <p align="center">
-  <img src="https://img.shields.io/badge/status-v1.33%20·%20android-9b6bff" alt="status">
+  <img src="https://img.shields.io/badge/status-v1.33.1%20·%20android-9b6bff" alt="status">
   <img src="https://img.shields.io/badge/Argon2id%20%2B%20XChaCha20%20%2B%20BLAKE3-implemented-2ea043" alt="crypto implemented">
 </p>
 

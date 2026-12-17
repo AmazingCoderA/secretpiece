@@ -95,12 +95,8 @@ jobs:
             apt: gcc-riscv64-linux-gnu
             linker_var: CARGO_TARGET_RISCV64GC_UNKNOWN_LINUX_GNU_LINKER
             linker: riscv64-linux-gnu-gcc
-          - os: macos-latest
-            platform: macos-universal
-            target: universal
-            targets: aarch64-apple-darwin,x86_64-apple-darwin
-            ext: ""
-            archive: tar.gz
+          # macOS CLI is built inside the macOS GUI job (same runner), so a
+          # flaky separate macOS runner cannot block a release.
     steps:
       - uses: actions/checkout@v7
 
@@ -227,6 +223,12 @@ jobs:
             lipo -create -output dist/secretpiece \
               target/aarch64-apple-darwin/release/secretpiece \
               target/x86_64-apple-darwin/release/secretpiece
+            mkdir -p dist-cli
+            cargo build --release --locked -p sp-cli --target aarch64-apple-darwin
+            cargo build --release --locked -p sp-cli --target x86_64-apple-darwin
+            lipo -create -output dist-cli/sp-cli \
+              target/aarch64-apple-darwin/release/sp-cli \
+              target/x86_64-apple-darwin/release/sp-cli
           else
             cargo build --release --locked -p sp-gui --target ${{ matrix.target }}
             cp "target/${{ matrix.target }}/release/sp${{ matrix.ext }}" dist/
@@ -262,6 +264,22 @@ jobs:
         if: matrix.archive == 'tar.gz'
         shell: bash
         run: tar -czf "package/${{ env.PACKAGE_NAME }}.tar.gz" -C package "${{ env.PACKAGE_NAME }}"
+
+      - name: Stage macOS CLI package
+        if: matrix.platform == 'macos-universal'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            version="${GITHUB_REF_NAME#v}"
+          else
+            version="dev-${GITHUB_SHA::7}"
+          fi
+          name="secretpiece-${version}-macos-universal-cli"
+          mkdir -p "package/${name}"
+          cp dist-cli/sp-cli "package/${name}/"
+          cp README.md README.en.md LICENSE CHANGELOG.md "package/${name}/"
+          tar -czf "package/${name}.tar.gz" -C package "${name}"
 
       - uses: actions/upload-artifact@v4
         with:

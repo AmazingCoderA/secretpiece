@@ -1637,6 +1637,11 @@ private fun VaultScreen(
                 applyDisguise(context, kind)
                 masked = kind > 0
             },
+            onChangePassword = { current, replacement ->
+                val changed = NativeVault.changePassword(handle, current, replacement) == 1
+                if (changed) sessionPassword = replacement
+                changed
+            },
             onCheckUpdate = { checkUpdate() },
             updateStatus = updateStatus,
             onShortcut = { pinShortcut(context) },
@@ -1790,6 +1795,7 @@ private fun SettingsDialog(
     onDisguise: (Boolean) -> Unit,
     maskKind: Int,
     onMaskKind: (Int) -> Unit,
+    onChangePassword: (String, String) -> Boolean,
     onCheckUpdate: () -> Unit,
     updateStatus: String,
     onShortcut: () -> Unit,
@@ -1799,6 +1805,10 @@ private fun SettingsDialog(
     onSavePreset: (ServerPreset) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    var oldPassword by remember { mutableStateOf(unlockPassword) }
+    var newPassword by remember { mutableStateOf("") }
+    var confirmPassword by remember { mutableStateOf("") }
+    var passwordStatus by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
@@ -1808,35 +1818,30 @@ private fun SettingsDialog(
         text = {
             Column(
                 modifier = Modifier
-                    .heightIn(max = 420.dp)
+                    .heightIn(max = 560.dp)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(t.lookTitle, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 Text(t.lookHint, fontSize = 11.sp, color = Muted)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Theme.values().toList().chunked(5).forEach { row ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            row.forEach { option ->
-                                FilterChip(
-                                    selected = theme == option,
-                                    onClick = { onTheme(option) },
-                                    label = {
-                                        Text(
-                                            option.name,
-                                            fontSize = 9.sp,
-                                            maxLines = 1,
-                                        )
-                                    },
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
+                Theme.values().toList().chunked(5).forEach { row ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        row.forEach { option ->
+                            FilterChip(
+                                selected = theme == option,
+                                onClick = { onTheme(option) },
+                                label = {
+                                    Text(
+                                        option.name,
+                                        fontSize = 9.sp,
+                                        maxLines = 1,
+                                    )
+                                },
+                                modifier = Modifier.weight(1f),
+                            )
                         }
                     }
                 }
@@ -1888,6 +1893,62 @@ private fun SettingsDialog(
                         onClick = { onLang(Lang.En) },
                         label = { Text("English") },
                     )
+                }
+
+                HorizontalDivider(color = Color(0xFF1C2A44))
+                Text(
+                    if (lang == Lang.En) "Container password" else "Пароль контейнера",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                OutlinedTextField(
+                    value = oldPassword,
+                    onValueChange = { oldPassword = it },
+                    label = { Text(if (lang == Lang.En) "Current password" else "Текущий пароль") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = newPassword,
+                    onValueChange = { newPassword = it },
+                    label = { Text(if (lang == Lang.En) "New password" else "Новый пароль") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = confirmPassword,
+                    onValueChange = { confirmPassword = it },
+                    label = { Text(if (lang == Lang.En) "Repeat new password" else "Повторите новый пароль") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Button(
+                    onClick = {
+                        passwordStatus = when {
+                            newPassword.length < 8 ->
+                                if (lang == Lang.En) "At least 8 characters" else "Минимум 8 символов"
+                            newPassword != confirmPassword ->
+                                if (lang == Lang.En) "Passwords do not match" else "Пароли не совпадают"
+                            onChangePassword(oldPassword, newPassword) -> {
+                                newPassword = ""
+                                confirmPassword = ""
+                                if (lang == Lang.En) "Password changed" else "Пароль изменён"
+                            }
+                            else -> if (lang == Lang.En) "Wrong current password" else "Неверный текущий пароль"
+                        }
+                    },
+                    enabled = oldPassword.isNotEmpty() &&
+                        newPassword.length >= 8 &&
+                        newPassword == confirmPassword,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(if (lang == Lang.En) "Change container password" else "Сменить пароль контейнера")
+                }
+                if (passwordStatus.isNotBlank()) {
+                    Text(passwordStatus, fontSize = 10.sp, color = Cyan)
                 }
 
                 HorizontalDivider(color = Color(0xFF1C2A44))

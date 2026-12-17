@@ -160,6 +160,64 @@ impl Vault {
         })
     }
 
+    /// Re-wraps the existing master key with a new password in place.
+    ///
+    /// Data chunks and the index are not touched, so this is fast even for a
+    /// huge vault. The old password is verified against the current header.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ErrorCode::UnlockFailed`] when the old password is wrong or
+    /// [`ErrorCode::InvalidArguments`] when the new password is empty.
+    pub fn change_password(
+        &mut self,
+        old_password: &[u8],
+        new_password: &[u8],
+    ) -> Result<(), SpError> {
+        if new_password.is_empty() {
+            return Err(SpError::new(
+                ErrorCode::InvalidArguments,
+                ErrorCategory::Usage,
+                "the password must not be empty",
+            ));
+        }
+        let old_kek = sp_crypto::derive_key(old_password, &self.header.salt, self.header.kdf)?;
+        let master = sp_crypto::open(
+            &old_kek,
+            &self.header.key_nonce,
+            KEY_AAD,
+            &self.header.wrapped_key,
+        )
+        .map_err(|_| SpError::unlock())?;
+        if master.as_slice() != self.key.as_bytes() {
+            return Err(SpError::unlock());
+        }
+        let salt = sp_crypto::random_salt()?;
+        let kek = sp_crypto::derive_key(new_password, &salt, self.header.kdf)?;
+        let key_nonce = sp_crypto::random_nonce()?;
+        let wrapped = sp_crypto::seal(&kek, &key_nonce, KEY_AAD, self.key.as_bytes())?;
+        let mut wrapped_key = [0_u8; sp_format::WRAPPED_KEY_SIZE];
+        if wrapped.len() != wrapped_key.len() {
+            return Err(SpError::new(
+                ErrorCode::General,
+                ErrorCategory::Usage,
+                "unexpected key slot size",
+            ));
+        }
+        wrapped_key.copy_from_slice(&wrapped);
+        let mut header = self.header.clone();
+        header.generation = header.generation.wrapping_add(1);
+        header.salt = salt;
+        header.key_nonce = key_nonce;
+        header.wrapped_key = wrapped_key;
+        for slot in 0..HEADER_SLOTS {
+            write_header(&mut self.file, slot, &header)?;
+        }
+        self.file.sync_all().map_err(|error| io_error(&error))?;
+        self.header = header;
+        Ok(())
+    }
+
     /// Opens and unlocks an existing container.
     ///
     /// # Errors
@@ -738,6 +796,20 @@ mod tests {
         let entries = vault.list(None);
         assert!(entries.iter().any(|entry| entry.path == "docs"));
         assert!(entries.iter().any(|entry| entry.path == "docs/a.txt"));
+    }
+
+    #[test]
+    fn change_password_reopens_with_new_password_and_keeps_data() {
+        let temp = TempVault::new("change-password");
+        {
+            let mut vault = create(&temp);
+            vault.put("keep.txt", b"still here").unwrap();
+            vault.change_password(PASSWORD, b"new-password").unwrap();
+            assert!(vault.get("keep.txt").is_ok());
+        }
+        assert!(Vault::open(&temp.path, PASSWORD).is_err());
+        let mut reopened = Vault::open(&temp.path, b"new-password").unwrap();
+        assert_eq!(reopened.get("keep.txt").unwrap(), b"still here");
     }
 
     #[test]

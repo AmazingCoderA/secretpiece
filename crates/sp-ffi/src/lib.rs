@@ -130,6 +130,32 @@ pub extern "system" fn Java_dev_secretpiece_app_NativeVault_openFd(
     }
 }
 
+/// Changes the container password in place. Returns 1 on success.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_secretpiece_app_NativeVault_changePassword(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    raw: jlong,
+    old_password: JString<'_>,
+    new_password: JString<'_>,
+) -> jint {
+    let Some(handle) = handle_from(raw) else {
+        return 0;
+    };
+    let Ok(old_password): Result<String, _> = env.get_string(&old_password).map(Into::into) else {
+        return 0;
+    };
+    let Ok(new_password): Result<String, _> = env.get_string(&new_password).map(Into::into) else {
+        return 0;
+    };
+    i32::from(
+        handle
+            .vault
+            .change_password(old_password.as_bytes(), new_password.as_bytes())
+            .is_ok(),
+    )
+}
+
 /// Lists direct children of `prefix` as a JSON array.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_dev_secretpiece_app_NativeVault_list(

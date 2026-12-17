@@ -17,6 +17,7 @@ object NativeVault {
 
     external fun openFd(fd: Int, password: String): Long
     external fun createFd(fd: Int, password: String): Long
+    external fun changePassword(handle: Long, oldPassword: String, newPassword: String): Int
     external fun list(handle: Long, prefix: String): String
     external fun read(handle: Long, path: String): ByteArray?
     external fun put(handle: Long, path: String, data: ByteArray): Int

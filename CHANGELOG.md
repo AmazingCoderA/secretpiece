@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.34.0] - 2026-12-17
+
+Android password and theme fixes.
+
+### Added
+
+- **Change the container password on Android** from Settings. It re-wraps the
+  existing master key in place, so even a huge vault changes instantly without
+  re-encrypting files.
+- JNI `changePassword` and `Vault::change_password`, with tests.
+
+### Fixed
+
+- **Android theme picker was unreachable**: 80 themes were laid out in one
+  horizontal row instead of vertical rows. Themes are now scrollable and
+  selectable.
+- Settings dialog is taller and easier to scroll.
+
 ## [1.33.1] - 2026-12-17
 
 Desktop polish.

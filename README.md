@@ -21,6 +21,10 @@
   <a href="#установка"><img alt="Install" src="https://img.shields.io/badge/Установка-по_платформам-9b6bff?style=for-the-badge"></a>
 </p>
 
+<p align="center">
+  <a href="https://amazingcodera.github.io/secretpiece/"><b>🌐 Сайт проекта — amazingcodera.github.io/secretpiece</b></a>
+</p>
+
 ---
 
 **SecretPiece** — кроссплатформенный инструмент на Rust для создания зашифрованного хранилища внутри обычного файла. Работает на флешке, внешнем HDD/SSD, внутреннем диске и в сетевой папке. Без разметки диска, без форматирования, без драйверов и без прав администратора. Открытый код, лицензия GPL-3.0.

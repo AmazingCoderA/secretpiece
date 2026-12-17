@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SecretPiece — encrypted vault in a single file for USB, desktop and Android</title>
+  <meta name="description" content="SecretPiece is a free cross-platform encrypted vault for USB drives: hidden volume, file encryption, in-memory preview without extraction, multi-pass shredding. Windows, macOS, Linux and Android. A Rust alternative to VeraCrypt-style containers.">
+  <meta name="keywords" content="SecretPiece, encrypted vault, file encryption, hidden volume, USB security, Android vault, Windows, macOS, Linux, Rust, VeraCrypt alternative, secure delete, shred files">
+  <meta name="author" content="AmazingCoderA">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <meta name="theme-color" content="#05080f">
+  <link rel="canonical" href="https://amazingcodera.github.io/secretpiece/en/">
+  <link rel="alternate" hreflang="ru" href="https://amazingcodera.github.io/secretpiece/">
+  <link rel="alternate" hreflang="en" href="https://amazingcodera.github.io/secretpiece/en/">
+  <link rel="alternate" hreflang="x-default" href="https://amazingcodera.github.io/secretpiece/">
+  <link rel="icon" type="image/svg+xml" href="../assets/hero.svg">
+  <link rel="stylesheet" href="../assets/site.css">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="SecretPiece">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="ru_RU">
+  <meta property="og:title" content="SecretPiece — encrypted vault in a single file">
+  <meta property="og:description" content="Hidden encrypted vault on a USB drive. Preview files without extraction, multi-pass shredding, open source. Desktop and Android.">
+  <meta property="og:url" content="https://amazingcodera.github.io/secretpiece/en/">
+  <meta property="og:image" content="https://amazingcodera.github.io/secretpiece/assets/social-preview.png">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="SecretPiece — encrypted vault in a single file">
+  <meta name="twitter:description" content="Hidden volume, strong encryption, in-memory preview, multi-pass shredding. Windows, macOS, Linux, Android.">
+  <meta name="twitter:image" content="https://amazingcodera.github.io/secretpiece/assets/social-preview.png">
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "SecretPiece",
+    "alternateName": ["Secret Piece", "SecretPiece Vault"],
+    "url": "https://amazingcodera.github.io/secretpiece/en/",
+    "description": "Free cross-platform encrypted vault inside a single regular file for USB drives, desktop and Android: hidden volume, Argon2id + XChaCha20-Poly1305 + BLAKE3, in-memory file preview, multi-pass shredding, open source.",
+    "applicationCategory": "SecurityApplication",
+    "applicationSubCategory": "File Encryption",
+    "operatingSystem": "Windows, macOS, Linux, Android",
+    "softwareVersion": "1.34.0",
+    "isAccessibleForFree": true,
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+    "downloadUrl": "https://github.com/AmazingCoderA/secretpiece/releases/latest",
+    "codeRepository": "https://github.com/AmazingCoderA/secretpiece",
+    "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "programmingLanguage": "Rust",
+    "inLanguage": ["en", "ru"],
+    "keywords": "encrypted vault, file encryption, hidden volume, USB security, Android vault, Windows, macOS, Linux, Rust, VeraCrypt alternative, secure delete",
+    "featureList": [
+      "Hidden encrypted volume inside a regular file",
+      "Argon2id, XChaCha20-Poly1305, BLAKE3",
+      "Preview files without extraction",
+      "Multi-pass shredding and secure delete",
+      "Windows, macOS, Linux, Android",
+      "Open source GPL-3.0"
+    ]
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "What is SecretPiece?",
+        "acceptedAnswer": { "@type": "Answer", "text": "SecretPiece is a free cross-platform encrypted vault stored in a single regular file. It creates a hidden volume inside a file on a USB drive or disk without changing partitions or the filesystem." }
+      },
+      {
+        "@type": "Question",
+        "name": "Does SecretPiece break the USB drive structure?",
+        "acceptedAnswer": { "@type": "Answer", "text": "No. It only works with regular files: no formatting, no MBR/GPT changes, no drivers. Existing files on the drive stay untouched." }
+      },
+      {
+        "@type": "Question",
+        "name": "Can I view files inside the container without extracting?",
+        "acceptedAnswer": { "@type": "Answer", "text": "Yes. Text, CSV, images and PDF text open in memory. Unknown formats show a hex view. External apps are launched only by the explicit Open with action." }
+      },
+      {
+        "@type": "Question",
+        "name": "Does SecretPiece work on Android?",
+        "acceptedAnswer": { "@type": "Answer", "text": "Yes. The Android app opens .spv files from a USB drive over OTG/USB-C and supports preview, editing, container password change, themes, shredding and in-app updates with SHA-256 verification." }
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+<header class="site">
+  <div class="wrap nav">
+    <a class="brand" href="#top" aria-label="SecretPiece home">
+      <span class="brand-mark">SP</span>
+      SecretPiece
+    </a>
+    <a class="nav-link" href="#features">Features</a>
+    <a class="nav-link" href="#screens">Screens</a>
+    <a class="nav-link" href="#platforms">Platforms</a>
+    <a class="nav-link" href="#faq">FAQ</a>
+    <a class="lang" href="../" hreflang="ru">RU</a>
+  </div>
+</header>
+
+<main id="top">
+  <div class="wrap">
+    <section class="hero" aria-labelledby="hero-title">
+      <div>
+        <span class="eyebrow">🔐 Encrypted vault in one regular file</span>
+        <h1 id="hero-title">Your secret, <span>in pieces</span></h1>
+        <p class="lead">
+          SecretPiece hides an encrypted vault inside an ordinary file on a USB drive.
+          No partitioning, no formatting, no drivers. Hidden volume, in-memory file
+          preview, multi-pass shredding and an Android app.
+        </p>
+        <div class="actions">
+          <a class="btn primary" href="https://github.com/AmazingCoderA/secretpiece/releases/latest">⬇ Download free</a>
+          <a class="btn violet" href="https://github.com/AmazingCoderA/secretpiece">Source on GitHub</a>
+          <a class="btn" href="#android">Android APK</a>
+        </div>
+        <div class="pills" aria-label="Key properties">
+          <span class="pill"><b>Windows</b></span>
+          <span class="pill"><b>macOS</b></span>
+          <span class="pill"><b>Linux</b></span>
+          <span class="pill"><b>Android</b></span>
+          <span class="pill">Argon2id</span>
+          <span class="pill">XChaCha20-Poly1305</span>
+          <span class="pill">GPL-3.0</span>
+        </div>
+      </div>
+      <div class="hero-art">
+        <img src="../assets/desktop.svg" width="720" height="460" alt="SecretPiece desktop app: encrypted vault file manager">
+      </div>
+    </section>
+
+    <section id="features">
+      <h2>Why SecretPiece</h2>
+      <p class="sub">A complete portable vault, not just a single-file cipher. Everything runs locally and offline.</p>
+      <div class="grid three">
+        <article class="card">
+          <span class="ico">🕶️</span>
+          <h3>Hidden volume</h3>
+          <p>An outer vault with decoy files and an inner vault opened by a separate password. The outer vault does not reveal the inner one.</p>
+        </article>
+        <article class="card">
+          <span class="ico">👁️</span>
+          <h3>Preview without extraction</h3>
+          <p>Text, code, CSV, images and PDF text open in memory. Any other file gets a hex view. No temporary files by default.</p>
+        </article>
+        <article class="card">
+          <span class="ico">🔥</span>
+          <h3>Shredder</h3>
+          <p>1–7 random overwrite passes. The file is processed chunk-by-chunk and never loaded whole, then the index entry is removed.</p>
+        </article>
+        <article class="card">
+          <span class="ico">🔒</span>
+          <h3>Strong crypto</h3>
+          <p>Argon2id for passwords, XChaCha20-Poly1305 for data, BLAKE3 for integrity. Open source, no telemetry.</p>
+        </article>
+        <article class="card">
+          <span class="ico">📱</span>
+          <h3>Android</h3>
+          <p>Open .spv from a USB drive over OTG/USB-C, preview and edit, change the container password, 80 themes, shredding and in-app updates with SHA-256.</p>
+        </article>
+        <article class="card">
+          <span class="ico">🧩</span>
+          <h3>Does not touch the drive</h3>
+          <p>Only regular files. Partition tables, boot sectors and filesystems stay untouched. Works on FAT32, exFAT, NTFS, APFS, ext4.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="screens">
+      <h2>Screenshots</h2>
+      <p class="sub">The desktop app (Rust/egui) and the Android app (Jetpack Compose) share the same crypto core.</p>
+      <div class="grid two">
+        <figure class="shot">
+          <img src="../assets/desktop.svg" width="720" height="460" loading="lazy" alt="SecretPiece for Windows, macOS and Linux: encrypted vault and preview">
+          <figcaption>Desktop: file manager, preview, shred, Open with…</figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="../assets/android.svg" width="720" height="460" loading="lazy" alt="SecretPiece for Android: open an encrypted container from a USB drive over OTG">
+          <figcaption>Android: USB over OTG, PDF/media preview, password and theme settings</figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="../assets/cli.svg" width="720" height="460" loading="lazy" alt="SecretPiece command line: create, put, get, shred, verify">
+          <figcaption>CLI: automation and scripts</figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="../assets/architecture.svg" width="720" height="460" loading="lazy" alt="SecretPiece architecture and SPV1 container format">
+          <figcaption>Architecture and SPV1 format</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section id="platforms">
+      <h2>One vault, every device</h2>
+      <p class="sub">An .spv container created on a computer opens on a phone and vice versa. The format is OS-independent.</p>
+      <div class="platforms">
+        <div class="platform"><strong>Windows 10/11</strong><span>GUI + CLI, x64, ARM64 CLI</span></div>
+        <div class="platform"><strong>macOS 13+</strong><span>Universal: Intel and Apple Silicon</span></div>
+        <div class="platform"><strong>Linux</strong><span>x64, ARM64, ARMv7, RISC-V, deb/rpm/Flatpak</span></div>
+        <div class="platform"><strong>Android 8+</strong><span>APK, ARM64 and ARMv7, OTG/USB-C</span></div>
+      </div>
+      <div class="actions" style="margin-top:22px">
+        <a class="btn primary" href="https://github.com/AmazingCoderA/secretpiece/releases/latest">Download latest release</a>
+        <a class="btn" href="https://github.com/AmazingCoderA/secretpiece/blob/main/README.en.md">Documentation</a>
+      </div>
+    </section>
+
+    <section id="android">
+      <h2>Android</h2>
+      <div class="grid two">
+        <div class="card">
+          <h3>What it does</h3>
+          <p>Opens .spv straight from a USB drive over OTG. Image, video, audio and PDF preview, text editing, import and export, search, sorting, multi-select delete. Container password change and 80 themes live in Settings.</p>
+        </div>
+        <div class="card">
+          <h3>Updates</h3>
+          <p>Built-in updater: version.json, SHA-256, APK signature check and the system installer. From v1.32 updates install over the top; debug builds older than v1.32 need a one-time reinstall.</p>
+        </div>
+      </div>
+      <pre aria-label="Install Android APK">adb install -r secretpiece-1.34.0-android.apk
+# or download the APK from the releases page:
+# https://github.com/AmazingCoderA/secretpiece/releases/latest</pre>
+    </section>
+
+    <section id="how">
+      <h2>Getting started</h2>
+      <div class="grid two">
+        <div class="steps">
+          <div class="step"><div><strong>Download your platform</strong><p>Windows, macOS, Linux or Android APK — all on the releases page.</p></div></div>
+          <div class="step"><div><strong>Create a vault on the drive</strong><p>Choose size, password and optionally a hidden volume. The drive structure stays untouched.</p></div></div>
+          <div class="step"><div><strong>Add and view files</strong><p>Text, images and PDF open inside the app. Any file can be inspected as hex.</p></div></div>
+          <div class="step"><div><strong>Delete safely</strong><p>The Shred… action overwrites a file 1–7 times without loading it whole into memory.</p></div></div>
+        </div>
+        <div>
+          <pre># CLI: create a vault and add a file
+sp-cli init personal.spv
+sp-cli put personal.spv report.pdf docs/report.pdf
+sp-cli ls personal.spv
+sp-cli get personal.spv docs/report.pdf report.pdf
+
+# Or GUI:
+# sp.exe → create vault → drag and drop files</pre>
+          <p class="sub" style="margin-top:14px">Docs: <a href="https://github.com/AmazingCoderA/secretpiece/blob/main/README.en.md">README</a>, <a href="https://github.com/AmazingCoderA/secretpiece/blob/main/docs/ANDROID.md">Android</a>, <a href="https://github.com/AmazingCoderA/secretpiece/blob/main/docs/SPV.md">SPV1 format</a>.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="faq">
+      <h2>FAQ</h2>
+      <details class="faq" open>
+        <summary>Does SecretPiece break the USB drive?</summary>
+        <p>No. It does not format the drive, change MBR/GPT or install drivers. The vault is a regular .spv file stored next to your other files.</p>
+      </details>
+      <details class="faq">
+        <summary>Can I view files without extracting the container?</summary>
+        <p>Yes. Text, CSV, images and PDF text open in memory. Other formats have a hex view. External apps are launched only by the explicit Open with… action.</p>
+      </details>
+      <details class="faq">
+        <summary>How is it different from VeraCrypt?</summary>
+        <p>SecretPiece needs no drivers or administrator rights, works with a regular file on a USB drive, and shares one format across Windows, macOS, Linux and Android. It is a portable single-file vault, not a replacement for full encrypted partitions.</p>
+      </details>
+      <details class="faq">
+        <summary>Is it free and open source?</summary>
+        <p>Yes. The code is on GitHub under GPL-3.0. No telemetry, no subscriptions; updates can be checked manually or via the built-in updater.</p>
+      </details>
+    </section>
+
+    <section>
+      <div class="cta">
+        <div>
+          <h2>Hide your secret in an ordinary file</h2>
+          <p>Download SecretPiece and create your first encrypted vault in a couple of minutes.</p>
+        </div>
+        <a class="btn primary" href="https://github.com/AmazingCoderA/secretpiece/releases/latest">Download from GitHub</a>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer class="site">
+  <div class="wrap row">
+    <span>© 2026 SecretPiece · <a href="https://github.com/AmazingCoderA/secretpiece">GitHub</a> · GPL-3.0</span>
+    <span>
+      <a href="https://github.com/AmazingCoderA/secretpiece/releases/latest">Releases</a> ·
+      <a href="https://github.com/AmazingCoderA/secretpiece/blob/main/docs/ANDROID.md">Android</a> ·
+      <a href="https://github.com/AmazingCoderA/secretpiece/blob/main/docs/SPV.md">SPV1 format</a> ·
+      <a href="../" hreflang="ru">Русский</a>
+    </span>
+  </div>
+</footer>
+</body>
+</html>

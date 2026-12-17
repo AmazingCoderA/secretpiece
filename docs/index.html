@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SecretPiece — зашифрованное хранилище на флешке для ПК и Android</title>
+  <meta name="description" content="SecretPiece — бесплатное кроссплатформенное зашифрованное хранилище для USB-флешки: скрытый том, шифрование файлов, просмотр без распаковки, безопасное удаление и стирание. Windows, macOS, Linux, Android. Альтернатива VeraCrypt на Rust.">
+  <meta name="keywords" content="SecretPiece, зашифрованное хранилище, шифрование файлов, скрытый том, защита флешки, USB, Android, Windows, macOS, Linux, Rust, VeraCrypt альтернатива, безопасное удаление, затирание файлов">
+  <meta name="author" content="AmazingCoderA">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <meta name="theme-color" content="#05080f">
+  <link rel="canonical" href="https://amazingcodera.github.io/secretpiece/">
+  <link rel="alternate" hreflang="ru" href="https://amazingcodera.github.io/secretpiece/">
+  <link rel="alternate" hreflang="en" href="https://amazingcodera.github.io/secretpiece/en/">
+  <link rel="alternate" hreflang="x-default" href="https://amazingcodera.github.io/secretpiece/">
+  <link rel="icon" type="image/svg+xml" href="assets/hero.svg">
+  <link rel="stylesheet" href="assets/site.css">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="SecretPiece">
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="SecretPiece — зашифрованное хранилище на флешке">
+  <meta property="og:description" content="Скрытый зашифрованный сейф в одном обычном файле. ПК и Android. Просмотр без распаковки, затирание в несколько проходов, открытый исходный код.">
+  <meta property="og:url" content="https://amazingcodera.github.io/secretpiece/">
+  <meta property="og:image" content="https://amazingcodera.github.io/secretpiece/assets/social-preview.png">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="SecretPiece — зашифрованное хранилище на флешке">
+  <meta name="twitter:description" content="Скрытый том, шифрование, просмотр без распаковки и безопасное удаление. Windows, macOS, Linux, Android.">
+  <meta name="twitter:image" content="https://amazingcodera.github.io/secretpiece/assets/social-preview.png">
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "SecretPiece",
+    "alternateName": ["Secret Piece", "SecretPiece Vault"],
+    "url": "https://amazingcodera.github.io/secretpiece/",
+    "description": "Бесплатное кроссплатформенное зашифрованное хранилище в одном файле для USB-флешек, ПК и Android: скрытый том, шифрование Argon2id + XChaCha20-Poly1305 + BLAKE3, просмотр без распаковки, многоразовое затирание, открытый исходный код.",
+    "applicationCategory": "SecurityApplication",
+    "applicationSubCategory": "File Encryption",
+    "operatingSystem": "Windows, macOS, Linux, Android",
+    "softwareVersion": "1.34.0",
+    "isAccessibleForFree": true,
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+    "downloadUrl": "https://github.com/AmazingCoderA/secretpiece/releases/latest",
+    "codeRepository": "https://github.com/AmazingCoderA/secretpiece",
+    "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "programmingLanguage": "Rust",
+    "inLanguage": ["ru", "en"],
+    "keywords": "зашифрованное хранилище, шифрование файлов, скрытый том, защита USB, Android, Windows, macOS, Linux, Rust, VeraCrypt альтернатива, безопасное удаление",
+    "featureList": [
+      "Скрытый зашифрованный том внутри обычного файла",
+      "Argon2id, XChaCha20-Poly1305, BLAKE3",
+      "Просмотр файлов без распаковки",
+      "Многоразовое затирание и удаление",
+      "Windows, macOS, Linux, Android",
+      "Открытый исходный код GPL-3.0"
+    ]
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "Что такое SecretPiece?",
+        "acceptedAnswer": { "@type": "Answer", "text": "SecretPiece — бесплатное кроссплатформенное зашифрованное хранилище в одном обычном файле. Оно создаёт скрытый том внутри файла на флешке или диске, не меняя таблицу разделов и файловую систему." }
+      },
+      {
+        "@type": "Question",
+        "name": "Ломает ли SecretPiece структуру флешки?",
+        "acceptedAnswer": { "@type": "Answer", "text": "Нет. Приложение работает только с обычными файлами: не форматирует носитель, не меняет MBR/GPT и не устанавливает драйверы. Существующие файлы на флешке остаются на месте." }
+      },
+      {
+        "@type": "Question",
+        "name": "Можно ли смотреть файлы внутри контейнера без распаковки?",
+        "acceptedAnswer": { "@type": "Answer", "text": "Да. Текст, таблицы, изображения и PDF открываются встроенно в памяти. Неизвестные форматы показываются как hex. Внешнее приложение можно выбрать явно кнопкой «Открыть как…»." }
+      },
+      {
+        "@type": "Question",
+        "name": "Работает ли SecretPiece на Android?",
+        "acceptedAnswer": { "@type": "Answer", "text": "Да. Android-приложение открывает .spv с флешки через OTG/USB-C, поддерживает просмотр, редактирование, смену пароля контейнера, темы, затирание и обновление через встроенную проверку." }
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+<header class="site">
+  <div class="wrap nav">
+    <a class="brand" href="#top" aria-label="SecretPiece — на главную">
+      <span class="brand-mark">SP</span>
+      SecretPiece
+    </a>
+    <a class="nav-link" href="#features">Возможности</a>
+    <a class="nav-link" href="#screens">Экраны</a>
+    <a class="nav-link" href="#platforms">Платформы</a>
+    <a class="nav-link" href="#faq">FAQ</a>
+    <a class="lang" href="en/" hreflang="en">EN</a>
+  </div>
+</header>
+
+<main id="top">
+  <div class="wrap">
+    <section class="hero" aria-labelledby="hero-title">
+      <div>
+        <span class="eyebrow">🔐 Зашифрованный сейф в одном файле</span>
+        <h1 id="hero-title">Твой секрет — <span>по кусочкам</span></h1>
+        <p class="lead">
+          SecretPiece прячет зашифрованный сейф внутри обычного файла на флешке.
+          Без разметки диска, без форматирования и без драйверов. Скрытый том,
+          просмотр файлов без распаковки, многоразовое затирание и Android-приложение.
+        </p>
+        <div class="actions">
+          <a class="btn primary" href="https://github.com/AmazingCoderA/secretpiece/releases/latest">⬇ Скачать бесплатно</a>
+          <a class="btn violet" href="https://github.com/AmazingCoderA/secretpiece">Исходный код на GitHub</a>
+          <a class="btn" href="#android">Android APK</a>
+        </div>
+        <div class="pills" aria-label="Ключевые свойства">
+          <span class="pill"><b>Windows</b></span>
+          <span class="pill"><b>macOS</b></span>
+          <span class="pill"><b>Linux</b></span>
+          <span class="pill"><b>Android</b></span>
+          <span class="pill">Argon2id</span>
+          <span class="pill">XChaCha20-Poly1305</span>
+          <span class="pill">GPL-3.0</span>
+        </div>
+      </div>
+      <div class="hero-art">
+        <img src="assets/desktop.svg" width="720" height="460" alt="Интерфейс SecretPiece на компьютере: файловый менеджер зашифрованного хранилища">
+      </div>
+    </section>
+
+    <section id="features">
+      <h2>Почему SecretPiece</h2>
+      <p class="sub">Полноценное хранилище для флешки, а не просто шифрование отдельного файла. Всё работает локально и офлайн.</p>
+      <div class="grid three">
+        <article class="card">
+          <span class="ico">🕶️</span>
+          <h3>Скрытый том</h3>
+          <p>Внешний том с обычными файлами и скрытый том с настоящими. Второй открывается отдельным паролем и не виден при открытии первого.</p>
+        </article>
+        <article class="card">
+          <span class="ico">👁️</span>
+          <h3>Просмотр без распаковки</h3>
+          <p>Текст, код, CSV, изображения и PDF читаются прямо из контейнера в памяти. Неизвестные файлы — hex-просмотр. Временные файлы по умолчанию не создаются.</p>
+        </article>
+        <article class="card">
+          <span class="ico">🔥</span>
+          <h3>Уничтожение файлов</h3>
+          <p>Затирание в 1–7 проходов случайными байтами. Файл не загружается целиком: чанки перезаписываются по одному, затем запись удаляется.</p>
+        </article>
+        <article class="card">
+          <span class="ico">🔒</span>
+          <h3>Сильная криптография</h3>
+          <p>Argon2id для пароля, XChaCha20-Poly1305 для данных, BLAKE3 для целостности. Открытый исходный код без телеметрии.</p>
+        </article>
+        <article class="card">
+          <span class="ico">📱</span>
+          <h3>Android</h3>
+          <p>Открытие .spv с флешки через OTG/USB-C, просмотр и редактирование, смена пароля контейнера, 80 тем, затирание, обновление с проверкой SHA-256.</p>
+        </article>
+        <article class="card">
+          <span class="ico">🧩</span>
+          <h3>Не ломает флешку</h3>
+          <p>Только обычные файлы. Таблица разделов, загрузочный сектор и файловая система не изменяются. Работает на FAT32, exFAT, NTFS, APFS, ext4.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="screens">
+      <h2>Как это выглядит</h2>
+      <p class="sub">Настольное приложение на Rust/egui и Android-приложение на Jetpack Compose используют одно и то же криптоядро.</p>
+      <div class="grid two">
+        <figure class="shot">
+          <img src="assets/desktop.svg" width="720" height="460" loading="lazy" alt="SecretPiece для Windows, macOS и Linux: зашифрованное хранилище и просмотр файлов">
+          <figcaption>ПК: файловый менеджер, просмотр, затирание, «Открыть как…»</figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="assets/android.svg" width="720" height="460" loading="lazy" alt="SecretPiece для Android: открытие зашифрованного контейнера с USB-флешки через OTG">
+          <figcaption>Android: флешка через OTG, просмотр PDF/медиа, смена пароля и тем</figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="assets/cli.svg" width="720" height="460" loading="lazy" alt="Командная строка SecretPiece: create, put, get, shred, verify">
+          <figcaption>CLI: автоматизация и скрипты</figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="assets/architecture.svg" width="720" height="460" loading="lazy" alt="Архитектура SecretPiece и формат контейнера SPV1">
+          <figcaption>Архитектура и формат SPV1</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section id="platforms">
+      <h2>Один сейф — все устройства</h2>
+      <p class="sub">Контейнер .spv, созданный на компьютере, открывается на телефоне, и наоборот. Формат не зависит от ОС.</p>
+      <div class="platforms">
+        <div class="platform"><strong>Windows 10/11</strong><span>GUI + CLI, x64, ARM64 CLI</span></div>
+        <div class="platform"><strong>macOS 13+</strong><span>Universal: Intel и Apple Silicon</span></div>
+        <div class="platform"><strong>Linux</strong><span>x64, ARM64, ARMv7, RISC-V, deb/rpm/Flatpak</span></div>
+        <div class="platform"><strong>Android 8+</strong><span>APK, ARM64 и ARMv7, OTG/USB-C</span></div>
+      </div>
+      <div class="actions" style="margin-top:22px">
+        <a class="btn primary" href="https://github.com/AmazingCoderA/secretpiece/releases/latest">Скачать последнюю версию</a>
+        <a class="btn" href="https://github.com/AmazingCoderA/secretpiece/blob/main/README.md">Документация</a>
+      </div>
+    </section>
+
+    <section id="android">
+      <h2>Android: сейф в кармане</h2>
+      <div class="grid two">
+        <div class="card">
+          <h3>Что умеет</h3>
+          <p>Открывает .spv прямо с USB-флешки через OTG. Просмотр изображений, видео, аудио и PDF, редактирование текста, импорт и экспорт, поиск, сортировка, множественное удаление. Смена пароля контейнера и 80 тем — в настройках.</p>
+        </div>
+        <div class="card">
+          <h3>Обновления</h3>
+          <p>Встроенная проверка обновлений: version.json, SHA-256, проверка подписи APK и системный установщик. С версии 1.32 обновления ставятся поверх; старые debug-сборки нужно один раз переустановить.</p>
+        </div>
+      </div>
+      <pre aria-label="Установка Android APK">adb install -r secretpiece-1.34.0-android.apk
+# или скачайте APK со страницы релизов:
+# https://github.com/AmazingCoderA/secretpiece/releases/latest</pre>
+    </section>
+
+    <section id="how">
+      <h2>Как начать</h2>
+      <div class="grid two">
+        <div class="steps">
+          <div class="step"><div><strong>Скачайте сборку для своей ОС</strong><p>Windows, macOS, Linux или Android APK — всё на странице релизов.</p></div></div>
+          <div class="step"><div><strong>Создайте контейнер на флешке</strong><p>Укажите размер, пароль и при желании скрытый том. Структура флешки не меняется.</p></div></div>
+          <div class="step"><div><strong>Добавляйте и смотрите файлы</strong><p>Текст, изображения и PDF открываются внутри приложения. Любой файл можно посмотреть как hex.</p></div></div>
+          <div class="step"><div><strong>Удаляйте безопасно</strong><p>Кнопка «Уничтожить…» перезаписывает файл 1–7 раз, не загружая его целиком в память.</p></div></div>
+        </div>
+        <div>
+          <pre># CLI: создать сейф и добавить файл
+sp-cli init personal.spv
+sp-cli put personal.spv report.pdf docs/report.pdf
+sp-cli ls personal.spv
+sp-cli get personal.spv docs/report.pdf report.pdf
+
+# Или GUI:
+# sp.exe → создать сейф → перетащить файлы</pre>
+          <p class="sub" style="margin-top:14px">Полная документация: <a href="https://github.com/AmazingCoderA/secretpiece/blob/main/README.md">README</a>, <a href="https://github.com/AmazingCoderA/secretpiece/blob/main/docs/ANDROID.md">Android</a>, <a href="https://github.com/AmazingCoderA/secretpiece/blob/main/docs/SPV.md">формат SPV1</a>.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="faq">
+      <h2>Частые вопросы</h2>
+      <details class="faq" open>
+        <summary>SecretPiece ломает структуру флешки?</summary>
+        <p>Нет. Он не форматирует носитель, не меняет MBR/GPT и не устанавливает драйверы. Сейф — это обычный файл .spv, который лежит рядом с вашими файлами.</p>
+      </details>
+      <details class="faq">
+        <summary>Можно ли смотреть файлы, не распаковывая контейнер?</summary>
+        <p>Да. Текст, таблицы, изображения и PDF открываются встроенно в памяти. Для остальных форматов доступен hex-просмотр. Внешнее приложение вызывается только явной кнопкой «Открыть как…».</p>
+      </details>
+      <details class="faq">
+        <summary>Чем это лучше VeraCrypt?</summary>
+        <p>SecretPiece не требует установки драйверов и администраторских прав, работает с обычным файлом на флешке и имеет одинаковый формат на Windows, macOS, Linux и Android. Это не замена VeraCrypt для полноценных шифрованных разделов, а портативное хранилище в одном файле.</p>
+      </details>
+      <details class="faq">
+        <summary>Это бесплатно и открыто?</summary>
+        <p>Да. Код доступен на GitHub под лицензией GPL-3.0. Нет телеметрии и платных подписок; обновления можно проверить вручную или встроенной проверкой.</p>
+      </details>
+    </section>
+
+    <section>
+      <div class="cta">
+        <div>
+          <h2>Спрячьте секрет в обычном файле</h2>
+          <p>Скачайте SecretPiece и создайте первый зашифрованный сейф за пару минут.</p>
+        </div>
+        <a class="btn primary" href="https://github.com/AmazingCoderA/secretpiece/releases/latest">Скачать с GitHub</a>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer class="site">
+  <div class="wrap row">
+    <span>© 2026 SecretPiece · <a href="https://github.com/AmazingCoderA/secretpiece">GitHub</a> · GPL-3.0</span>
+    <span>
+      <a href="https://github.com/AmazingCoderA/secretpiece/releases/latest">Релизы</a> ·
+      <a href="https://github.com/AmazingCoderA/secretpiece/blob/main/docs/ANDROID.md">Android</a> ·
+      <a href="https://github.com/AmazingCoderA/secretpiece/blob/main/docs/SPV.md">Формат SPV1</a> ·
+      <a href="en/" hreflang="en">English</a>
+    </span>
+  </div>
+</footer>
+</body>
+</html>

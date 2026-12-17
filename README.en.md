@@ -21,6 +21,10 @@
   <a href="#installation"><img alt="Install" src="https://img.shields.io/badge/Install-by_platform-9b6bff?style=for-the-badge"></a>
 </p>
 
+<p align="center">
+  <a href="https://amazingcodera.github.io/secretpiece/en/"><b>🌐 Project website — amazingcodera.github.io/secretpiece</b></a>
+</p>
+
 ---
 
 **SecretPiece** is a cross-platform Rust tool that creates an encrypted vault inside an ordinary file. It works on a USB stick, an external HDD/SSD, an internal disk, or a network folder. No disk partitioning, no formatting, no drivers, no administrator rights. Open source, GPL-3.0.

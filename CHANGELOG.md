@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.34.1] - 2026-12-18
+
+Media player and theme polish.
+
+### Added
+
+- Android: dedicated audio player with play/pause, seek slider and duration.
+- Android: aspect-correct video player with media controls.
+- Android: **Open with…** for audio, video and images from the media dialog.
+- Android: theme preview card, color swatches on every theme chip and a richer
+  Material color scheme (containers, outlines, tertiary).
+- Desktop: theme menu shows a four-color palette strip and highlights the
+  selected theme.
+
+### Fixed
+
+- Audio no longer uses a video surface (which showed a black/broken frame).
+- Video is no longer stretched to a fixed 600 px height.
+
 ## [1.34.0] - 2026-12-17
 
 Android password and theme fixes.

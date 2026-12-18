@@ -11,8 +11,8 @@ android {
         applicationId = "dev.secretpiece.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 46
-        versionName = "1.34.0"
+        versionCode = 47
+        versionName = "1.34.1"
     }
 
     signingConfigs {

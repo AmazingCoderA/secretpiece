@@ -11,11 +11,13 @@ import android.net.Uri
 import android.os.Build
 import android.graphics.BitmapFactory
 import android.graphics.pdf.PdfRenderer
+import android.media.MediaPlayer
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.MediaController
 import android.widget.ScrollView
 import android.widget.VideoView
 import android.provider.OpenableColumns
@@ -67,11 +69,13 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -81,6 +85,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -669,27 +674,48 @@ fun SecretPieceApp(initialUri: Uri? = null) {
     val t = copyFor(lang)
     applyTheme(theme)
 
-    val scheme = if (palettes.getValue(theme).light) {
+    val palette = palettes.getValue(theme)
+    val scheme = if (palette.light) {
         lightColorScheme(
-            primary = Cyan,
-            secondary = Violet,
-            background = Bg,
-            surface = SurfaceDark,
+            primary = palette.cyan,
             onPrimary = Color.White,
-            onBackground = Ink,
-            onSurface = Ink,
-            error = Danger,
+            primaryContainer = palette.cyan.copy(alpha = 0.16f),
+            onPrimaryContainer = palette.ink,
+            secondary = palette.violet,
+            onSecondary = Color.White,
+            secondaryContainer = palette.violet.copy(alpha = 0.14f),
+            onSecondaryContainer = palette.ink,
+            tertiary = palette.gold,
+            background = palette.bg,
+            onBackground = palette.ink,
+            surface = palette.surface,
+            onSurface = palette.ink,
+            surfaceVariant = palette.soft,
+            onSurfaceVariant = palette.muted,
+            outline = palette.muted.copy(alpha = 0.35f),
+            error = palette.danger,
+            onError = Color.White,
         )
     } else {
         darkColorScheme(
-            primary = Cyan,
-            secondary = Violet,
-            background = Bg,
-            surface = SurfaceDark,
+            primary = palette.cyan,
             onPrimary = Color(0xFF031018),
-            onBackground = Ink,
-            onSurface = Ink,
-            error = Danger,
+            primaryContainer = palette.cyan.copy(alpha = 0.16f),
+            onPrimaryContainer = palette.ink,
+            secondary = palette.violet,
+            onSecondary = Color(0xFF10061F),
+            secondaryContainer = palette.violet.copy(alpha = 0.18f),
+            onSecondaryContainer = palette.ink,
+            tertiary = palette.gold,
+            background = palette.bg,
+            onBackground = palette.ink,
+            surface = palette.surface,
+            onSurface = palette.ink,
+            surfaceVariant = palette.soft,
+            onSurfaceVariant = palette.muted,
+            outline = palette.muted.copy(alpha = 0.28f),
+            error = palette.danger,
+            onError = Color(0xFF20030A),
         )
     }
     MaterialTheme(colorScheme = scheme) {
@@ -1824,21 +1850,75 @@ private fun SettingsDialog(
             ) {
                 Text(t.lookTitle, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 Text(t.lookHint, fontSize = 11.sp, color = Muted)
+                val preview = palettes.getValue(theme)
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = preview.bg,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(preview.cyan, preview.violet),
+                                    ),
+                                ),
+                        )
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                "SecretPiece",
+                                color = preview.cyan,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 15.sp,
+                            )
+                            Text(
+                                theme.name,
+                                color = preview.ink.copy(alpha = 0.72f),
+                                fontSize = 11.sp,
+                            )
+                        }
+                        Text(
+                            "Aa",
+                            color = preview.gold,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.sp,
+                        )
+                    }
+                }
                 Theme.values().toList().chunked(5).forEach { row ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         row.forEach { option ->
+                            val swatch = palettes.getValue(option)
                             FilterChip(
                                 selected = theme == option,
                                 onClick = { onTheme(option) },
                                 label = {
-                                    Text(
-                                        option.name,
-                                        fontSize = 9.sp,
-                                        maxLines = 1,
-                                    )
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(8.dp)
+                                                .clip(CircleShape)
+                                                .background(swatch.cyan),
+                                        )
+                                        Text(
+                                            option.name,
+                                            fontSize = 8.sp,
+                                            maxLines = 1,
+                                        )
+                                    }
                                 },
                                 modifier = Modifier.weight(1f),
                             )
@@ -2178,6 +2258,150 @@ private data class PdfPreview(
     val name: String,
     val bytes: ByteArray,
 )
+
+private fun formatMs(ms: Int): String {
+    val total = (ms.coerceAtLeast(0) / 1000)
+    return "%d:%02d".format(total / 60, total % 60)
+}
+
+@Composable
+private fun AudioPlayer(path: String, title: String) {
+    val context = LocalContext.current
+    var player by remember(path) { mutableStateOf<MediaPlayer?>(null) }
+    var playing by remember(path) { mutableStateOf(false) }
+    var duration by remember(path) { mutableStateOf(0) }
+    var position by remember(path) { mutableStateOf(0) }
+    var failure by remember(path) { mutableStateOf<String?>(null) }
+    DisposableEffect(path) {
+        val mp = MediaPlayer()
+        val result = runCatching {
+            mp.setDataSource(path)
+            mp.prepare()
+            duration = mp.duration.coerceAtLeast(0)
+            mp.isLooping = false
+            mp.start()
+            playing = true
+            player = mp
+        }
+        if (result.isFailure) {
+            failure = result.exceptionOrNull()?.message ?: "decode error"
+            runCatching { mp.release() }
+        }
+        onDispose {
+            runCatching { if (mp.isPlaying) mp.stop() }
+            runCatching { mp.release() }
+        }
+    }
+    LaunchedEffect(player) {
+        while (true) {
+            val mp = player ?: break
+            if (runCatching { mp.isPlaying }.getOrDefault(false)) {
+                position = runCatching { mp.currentPosition }.getOrDefault(position)
+                duration = runCatching { mp.duration }.getOrDefault(duration)
+            }
+            delay(400)
+        }
+    }
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("♫", fontSize = 34.sp, color = Violet)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, color = Ink, fontWeight = FontWeight.Bold)
+                Text(
+                    tr(context, "Аудио из контейнера", "Audio from the vault"),
+                    fontSize = 11.sp,
+                    color = Muted,
+                )
+            }
+        }
+        if (failure != null) {
+            Text(
+                tr(context, "Не удалось воспроизвести: $failure", "Cannot play: $failure"),
+                color = Danger,
+                fontSize = 12.sp,
+            )
+        } else {
+            val total = maxOf(duration, 1).toFloat()
+            Slider(
+                value = position.toFloat().coerceIn(0f, total),
+                onValueChange = { value ->
+                    position = value.toInt()
+                    runCatching { player?.seekTo(position) }
+                },
+                valueRange = 0f..total,
+                enabled = player != null,
+            )
+            Row(modifier = Modifier.fillMaxWidth()) {
+                Text(formatMs(position), color = Muted, fontSize = 11.sp)
+                Spacer(Modifier.weight(1f))
+                Text(formatMs(duration), color = Muted, fontSize = 11.sp)
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+            ) {
+                Button(
+                    onClick = {
+                        val mp = player ?: return@Button
+                        if (runCatching { mp.isPlaying }.getOrDefault(false)) {
+                            runCatching { mp.pause() }
+                            playing = false
+                        } else {
+                            runCatching { mp.start() }
+                            playing = true
+                        }
+                    },
+                    enabled = player != null,
+                ) {
+                    Text(
+                        if (playing) {
+                            "⏸ " + tr(context, "Пауза", "Pause")
+                        } else {
+                            "▶ " + tr(context, "Слушать", "Play")
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun VideoPlayer(path: String) {
+    AndroidView(
+        factory = { ctx ->
+            VideoView(ctx).apply {
+                val controller = MediaController(ctx)
+                setMediaController(controller)
+                setVideoPath(path)
+                setOnPreparedListener { mp ->
+                    controller.setAnchorView(this)
+                    val display = ctx.resources.displayMetrics
+                    val ratio = if (mp.videoWidth > 0) {
+                        mp.videoHeight.toFloat() / mp.videoWidth
+                    } else {
+                        9f / 16f
+                    }
+                    val height = (display.widthPixels * ratio).toInt().coerceIn(
+                        (display.density * 140).toInt(),
+                        (display.density * 320).toInt(),
+                    )
+                    layoutParams = ViewGroup.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        height,
+                    )
+                    mp.isLooping = true
+                    start()
+                }
+            }
+        },
+        modifier = Modifier.fillMaxWidth().heightIn(min = 180.dp, max = 360.dp),
+    )
+}
 
 private fun mediaMime(name: String): String? = when (
     name.substringAfterLast('.').lowercase()
@@ -2956,7 +3180,7 @@ private fun VaultBrowser(
         }
     }
     media?.let { item ->
-        Dialog(onDismissRequest = {
+        val dismissMedia = {
             media = null
             mediaFile?.let { wipeFile(it) }
             mediaFile = null
@@ -2964,74 +3188,92 @@ private fun VaultBrowser(
                 NativeVault.memClose(mediaFd)
                 mediaFd = -1
             }
-        }) {
+        }
+        Dialog(onDismissRequest = dismissMedia) {
             Surface(shape = RoundedCornerShape(16.dp), color = SurfaceDark) {
-                Column(modifier = Modifier.padding(16.dp)) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(item.name, color = Cyan, modifier = Modifier.weight(1f))
-                        TextButton(onClick = {
-                            media = null
-                            mediaFile?.let { wipeFile(it) }
-                            mediaFile = null
-            if (mediaFd > 0) {
-                NativeVault.memClose(mediaFd)
-                mediaFd = -1
-            }
-                        }) { Text(t.close) }
+                        TextButton(onClick = dismissMedia) { Text(t.close) }
                     }
-                    if (
-                        (item.mime.startsWith("video/") || item.mime.startsWith("audio/")) &&
-                        item.path.isNotEmpty()
-                    ) {
-                        AndroidView(
-                            factory = { ctx ->
-                                VideoView(ctx).apply {
-                                    layoutParams = ViewGroup.LayoutParams(
-                                        ViewGroup.LayoutParams.MATCH_PARENT, 600,
-                                    )
-                                    setVideoPath(item.path)
-                                    setOnPreparedListener { it.isLooping = true; start() }
-                                }
-                            },
-                            modifier = Modifier.height(360.dp).fillMaxWidth(),
-                        )
-                    } else {
-                        AndroidView(
-                            factory = { ctx ->
-                                ImageView(ctx).apply {
-                                val bitmap = runCatching {
-                                    val bounds = BitmapFactory.Options().apply {
-                                        inJustDecodeBounds = true
+                    when {
+                        item.mime.startsWith("audio/") && item.path.isNotEmpty() -> {
+                            AudioPlayer(item.path, item.name)
+                        }
+                        item.mime.startsWith("video/") && item.path.isNotEmpty() -> {
+                            VideoPlayer(item.path)
+                        }
+                        else -> {
+                            AndroidView(
+                                factory = { ctx ->
+                                    ImageView(ctx).apply {
+                                        val bitmap = runCatching {
+                                            val bounds = BitmapFactory.Options().apply {
+                                                inJustDecodeBounds = true
+                                            }
+                                            BitmapFactory.decodeByteArray(
+                                                item.bytes, 0, item.bytes.size, bounds,
+                                            )
+                                            val span = maxOf(bounds.outWidth, bounds.outHeight)
+                                            val sample = if (span > 1600) span / 1600 else 1
+                                            BitmapFactory.decodeByteArray(
+                                                item.bytes, 0, item.bytes.size,
+                                                BitmapFactory.Options().apply {
+                                                    inSampleSize = sample
+                                                },
+                                            )
+                                        }.getOrNull()
+                                        if (bitmap != null) {
+                                            adjustViewBounds = true
+                                            scaleType = ImageView.ScaleType.FIT_CENTER
+                                            setImageBitmap(bitmap)
+                                        } else {
+                                            alpha = 0.8f
+                                            scaleType = ImageView.ScaleType.CENTER
+                                            setImageResource(android.R.drawable.ic_dialog_alert)
+                                            contentDescription =
+                                                "Не удалось декодировать изображение: ${item.name}"
+                                        }
                                     }
-                                    BitmapFactory.decodeByteArray(
-                                        item.bytes, 0, item.bytes.size, bounds,
-                                    )
-                                    val span = maxOf(bounds.outWidth, bounds.outHeight)
-                                    val sample = if (span > 1600) span / 1600 else 1
-                                    BitmapFactory.decodeByteArray(
-                                        item.bytes, 0, item.bytes.size,
-                                        BitmapFactory.Options().apply { inSampleSize = sample },
-                                    )
-                                }.getOrNull()
-                                if (bitmap != null) {
-                                    adjustViewBounds = true
-                                    scaleType = ImageView.ScaleType.FIT_CENTER
-                                    setImageBitmap(bitmap)
-                                } else {
-                                    alpha = 0.8f
-                                    scaleType = ImageView.ScaleType.CENTER
-                                    setImageResource(android.R.drawable.ic_dialog_alert)
-                                    contentDescription =
-                                        "Не удалось декодировать изображение: ${item.name}"
-                                }
-                                }
-                            },
-                            modifier = Modifier.heightIn(max = 500.dp).fillMaxWidth(),
-                        )
+                                },
+                                modifier = Modifier.heightIn(max = 500.dp).fillMaxWidth(),
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                    ) {
+                        TextButton(onClick = {
+                            if (openExternally(context, item.name, item.bytes)) {
+                                notice = tr(
+                                    context,
+                                    "Открываю во внешнем приложении…",
+                                    "Opening in another app…",
+                                )
+                            } else {
+                                error = tr(
+                                    context,
+                                    "Нет приложения для этого формата.",
+                                    "No app can open this format.",
+                                )
+                            }
+                        }) {
+                            Text(
+                                tr(context, "Открыть с помощью…", "Open with…"),
+                                color = Violet,
+                            )
+                        }
                     }
                     Text(
-                        "Если изображение не появилось — формат не поддерживается " +
-                            "системным декодером Android. Файл можно экспортировать кнопкой ⬇.",
+                        tr(
+                            context,
+                            "Файл декодируется из контейнера и не копируется на диск. Внешнее приложение получает временную копию в приватном кэше.",
+                            "The file is decoded from the vault and is not copied to disk. An external app receives a temporary copy in the private cache.",
+                        ),
                         fontSize = 10.sp,
                         color = Muted,
                     )

@@ -3534,16 +3534,31 @@ impl App {
                                 ] {
                                     ui.horizontal(|ui| {
                                         let (rect, _) = ui.allocate_exact_size(
-                                            egui::vec2(16.0, 16.0),
+                                            egui::vec2(34.0, 18.0),
                                             egui::Sense::hover(),
                                         );
                                         let palette = theme.palette();
-                                        ui.painter().rect_filled(rect, 4.0, palette.bg);
-                                        ui.painter().circle_filled(
-                                            rect.center(),
-                                            3.5,
-                                            palette.accent,
+                                        let painter = ui.painter();
+                                        painter.rect_filled(rect, 5.0, palette.bg);
+                                        let inner = rect.shrink(3.0);
+                                        let accent_bar = egui::Rect::from_min_size(
+                                            inner.min,
+                                            egui::vec2(inner.width() * 0.42, inner.height()),
                                         );
+                                        painter.rect_filled(accent_bar, 3.0, palette.accent);
+                                        painter.circle_filled(
+                                            egui::pos2(inner.max.x - 3.5, inner.center().y),
+                                            3.2,
+                                            palette.violet,
+                                        );
+                                        if self.theme == theme {
+                                            painter.rect_stroke(
+                                                rect,
+                                                5.0,
+                                                egui::Stroke::new(1.2_f32, palette.accent),
+                                                egui::StrokeKind::Inside,
+                                            );
+                                        }
                                         if ui
                                             .selectable_label(
                                                 self.theme == theme,

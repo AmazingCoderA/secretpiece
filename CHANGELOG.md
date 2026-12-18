@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.35.0] - 2026-12-18
+
+Desktop audio player.
+
+### Added
+
+- Desktop: in-app audio player for MP3, WAV, FLAC, OGG, M4A/AAC decoded in
+  memory with rodio/symphonia. Play/pause, seek slider, position/duration and
+  volume; no temporary file.
+- Audio preview errors are shown in the window with a hint to use Open with.
+
+### Changed
+
+- Linux CI and release builds install `libasound2-dev` / `pkg-config` for the
+  audio backend.
+
 ## [1.34.1] - 2026-12-18
 
 Media player and theme polish.

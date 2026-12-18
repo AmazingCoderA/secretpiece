@@ -29,6 +29,7 @@ rfd.workspace = true
 zeroize.workspace = true
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp"] }
 pdf-extract = "0.12"
+rodio = { version = "0.19", default-features = false, features = ["symphonia-all"] }
 
 [lints]
 workspace = true

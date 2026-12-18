@@ -12,6 +12,7 @@ use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{PoisonError, RwLock};
+use std::time::Duration;
 
 use eframe::egui;
 use egui::{
@@ -1239,6 +1240,22 @@ fn is_pdf_name(name: &str) -> bool {
     name.rsplit('.')
         .next()
         .is_some_and(|ext| ext.eq_ignore_ascii_case("pdf"))
+}
+
+#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+fn format_time(seconds: f64) -> String {
+    let total = seconds.max(0.0) as u64;
+    format!("{}:{:02}", total / 60, total % 60)
+}
+
+/// Audio formats handled by the built-in rodio/symphonia player.
+fn is_audio_name(name: &str) -> bool {
+    name.rsplit('.').next().is_some_and(|ext| {
+        matches!(
+            ext.to_ascii_lowercase().as_str(),
+            "mp3" | "wav" | "flac" | "ogg" | "oga" | "m4a" | "aac" | "mp4a"
+        )
+    })
 }
 
 /// Extracts selectable text from a PDF entirely in memory. Layout and images
@@ -4301,6 +4318,7 @@ struct Preview {
     wrap: bool,
     table: bool,
     image: Option<PreviewImage>,
+    audio: Option<AudioPreview>,
 }
 
 /// Decoded RGBA pixels for the in-app image viewer.
@@ -4311,9 +4329,124 @@ struct PreviewImage {
     texture: Option<egui::TextureHandle>,
 }
 
+/// In-memory audio player for decrypted bytes (no temporary file).
+struct AudioPreview {
+    bytes: Vec<u8>,
+    stream: Option<rodio::OutputStream>,
+    sink: Option<rodio::Sink>,
+    playing: bool,
+    duration: Option<f64>,
+    volume: f32,
+    error: Option<String>,
+}
+
+impl AudioPreview {
+    fn new(bytes: Vec<u8>) -> Self {
+        Self {
+            bytes,
+            stream: None,
+            sink: None,
+            playing: false,
+            duration: None,
+            volume: 0.8,
+            error: None,
+        }
+    }
+
+    fn ensure_sink(&mut self) -> bool {
+        if self.sink.is_some() {
+            return true;
+        }
+        let (stream, handle) = match rodio::OutputStream::try_default() {
+            Ok(value) => value,
+            Err(error) => {
+                self.error = Some(format!("audio output unavailable: {error}"));
+                return false;
+            }
+        };
+        let sink = match rodio::Sink::try_new(&handle) {
+            Ok(value) => value,
+            Err(error) => {
+                self.error = Some(format!("audio sink unavailable: {error}"));
+                return false;
+            }
+        };
+        let decoder = match rodio::Decoder::new(std::io::Cursor::new(self.bytes.clone())) {
+            Ok(value) => value,
+            Err(error) => {
+                self.error = Some(format!("cannot decode audio: {error}"));
+                return false;
+            }
+        };
+        self.duration = rodio::Source::total_duration(&decoder).map(|value| value.as_secs_f64());
+        sink.append(decoder);
+        sink.set_volume(self.volume);
+        self.stream = Some(stream);
+        self.sink = Some(sink);
+        self.error = None;
+        true
+    }
+
+    fn refresh(&mut self) {
+        if self.playing && self.sink.as_ref().is_some_and(rodio::Sink::empty) {
+            self.playing = false;
+            self.sink = None;
+            self.stream = None;
+        }
+    }
+
+    fn toggle(&mut self) {
+        if self.sink.as_ref().is_some_and(rodio::Sink::empty) {
+            self.sink = None;
+            self.stream = None;
+            self.playing = false;
+        }
+        if !self.ensure_sink() {
+            return;
+        }
+        if let Some(sink) = &self.sink {
+            if self.playing {
+                sink.pause();
+                self.playing = false;
+            } else {
+                sink.play();
+                self.playing = true;
+            }
+        }
+    }
+
+    fn position(&self) -> f64 {
+        self.sink
+            .as_ref()
+            .map_or(0.0, |sink| sink.get_pos().as_secs_f64())
+    }
+
+    fn seek_to(&mut self, seconds: f64) {
+        if let Some(sink) = &self.sink {
+            let _ = sink.try_seek(Duration::from_secs_f64(seconds.max(0.0)));
+        }
+    }
+
+    fn set_volume(&mut self, volume: f32) {
+        self.volume = volume.clamp(0.0, 1.0);
+        if let Some(sink) = &self.sink {
+            sink.set_volume(self.volume);
+        }
+    }
+}
+
 impl Drop for Preview {
     fn drop(&mut self) {
         self.data.fill(0);
+    }
+}
+
+impl Drop for AudioPreview {
+    fn drop(&mut self) {
+        if let Some(sink) = &self.sink {
+            sink.stop();
+        }
+        self.bytes.fill(0);
     }
 }
 
@@ -5191,9 +5324,22 @@ impl Browser {
                             wrap: false,
                             table: false,
                             image: Some(image),
+                            audio: None,
                         });
                         return;
                     }
+                }
+                if is_audio_name(&name) {
+                    self.preview = Some(Preview {
+                        path: path.to_owned(),
+                        data: Vec::new(),
+                        hex: false,
+                        wrap: false,
+                        table: false,
+                        image: None,
+                        audio: Some(AudioPreview::new(data)),
+                    });
+                    return;
                 }
                 if is_pdf_name(&name) {
                     if let Some(text) = extract_pdf_text(&data) {
@@ -5205,6 +5351,7 @@ impl Browser {
                             wrap: true,
                             table: false,
                             image: None,
+                            audio: None,
                         });
                         return;
                     }
@@ -5217,6 +5364,7 @@ impl Browser {
                         wrap: true,
                         table: is_table_name(path),
                         image: None,
+                        audio: None,
                     });
                 } else if self.settings.external_preview {
                     data.fill(0);
@@ -5229,6 +5377,7 @@ impl Browser {
                         wrap: true,
                         table: false,
                         image: None,
+                        audio: None,
                     });
                 }
             }
@@ -5334,7 +5483,7 @@ impl Browser {
     }
 
     #[allow(clippy::too_many_lines)]
-    #[allow(clippy::cast_precision_loss)]
+    #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
     fn dialogs(&mut self, ui: &mut egui::Ui, lang: Lang) {
         if let Some(name) = self.new_folder.clone() {
             let mut value = name;
@@ -5690,11 +5839,16 @@ impl Browser {
                 .show(ui.ctx(), |ui| {
                     let text = preview_text(&preview.data);
                     let has_image = preview.image.is_some();
-                    let hex = !has_image && (preview.hex || text.is_none());
+                    let has_audio = preview.audio.is_some();
+                    let hex = !has_image && !has_audio && (preview.hex || text.is_none());
+                    let data_size = preview
+                        .audio
+                        .as_ref()
+                        .map_or(preview.data.len(), |audio| audio.bytes.len());
                     ui.horizontal(|ui| {
                         ui.label(RichText::new(&preview.path).strong().color(ink()));
                         ui.label(
-                            RichText::new(human_size(preview.data.len() as u64))
+                            RichText::new(human_size(data_size as u64))
                                 .size(12.0)
                                 .color(muted()),
                         );
@@ -5763,7 +5917,106 @@ impl Browser {
                         egui::ScrollArea::both()
                     };
                     scroll.auto_shrink([false, false]).show(ui, |ui| {
-                        if let Some(image) = preview.image.as_mut() {
+                        if let Some(audio) = preview.audio.as_mut() {
+                            audio.refresh();
+                            ui.add_space(8.0);
+                            ui.vertical_centered(|ui| {
+                                ui.label(RichText::new("♫").size(52.0).color(violet()));
+                                ui.label(
+                                    RichText::new(
+                                        preview.path.rsplit('/').next().unwrap_or(&preview.path),
+                                    )
+                                    .size(15.0)
+                                    .strong()
+                                    .color(ink()),
+                                );
+                                if let Some(error) = &audio.error {
+                                    ui.add_space(6.0);
+                                    ui.label(
+                                        RichText::new(error).size(12.0).color(danger()),
+                                    );
+                                    ui.label(
+                                        RichText::new(lang.t(
+                                            "Не удалось воспроизвести — используйте «Открыть как…».",
+                                            "Playback failed — use Open with… instead.",
+                                        ))
+                                        .size(11.0)
+                                        .color(muted()),
+                                    );
+                                } else {
+                                    ui.add_space(10.0);
+                                    let duration = audio.duration.unwrap_or(0.0);
+                                    let mut position = audio.position() as f32;
+                                    let max = duration.max(0.01) as f32;
+                                    let response = ui.add(
+                                        egui::Slider::new(&mut position, 0.0..=max)
+                                            .show_value(false)
+                                            .trailing_fill(true),
+                                    );
+                                    if response.changed() {
+                                        audio.seek_to(f64::from(position));
+                                    }
+                                    ui.horizontal(|ui| {
+                                        ui.label(
+                                            RichText::new(format_time(audio.position()))
+                                                .size(11.0)
+                                                .color(muted()),
+                                        );
+                                        ui.with_layout(
+                                            Layout::right_to_left(Align::Center),
+                                            |ui| {
+                                                ui.label(
+                                                    RichText::new(format_time(duration))
+                                                        .size(11.0)
+                                                        .color(muted()),
+                                                );
+                                            },
+                                        );
+                                    });
+                                    ui.add_space(8.0);
+                                    ui.horizontal(|ui| {
+                                        let label = if audio.playing {
+                                            lang.t("⏸ Пауза", "⏸ Pause")
+                                        } else {
+                                            lang.t("▶ Слушать", "▶ Play")
+                                        };
+                                        if ui
+                                            .add(
+                                                egui::Button::new(
+                                                    RichText::new(label)
+                                                        .strong()
+                                                        .color(on_accent()),
+                                                )
+                                                .fill(accent())
+                                                .corner_radius(9),
+                                            )
+                                            .clicked()
+                                        {
+                                            audio.toggle();
+                                        }
+                                        let mut volume = audio.volume;
+                                        if ui
+                                            .add(
+                                                egui::Slider::new(&mut volume, 0.0..=1.0)
+                                                    .show_value(false),
+                                            )
+                                            .changed()
+                                        {
+                                            audio.set_volume(volume);
+                                        }
+                                        ui.label(
+                                            RichText::new(lang.t("Громкость", "Volume"))
+                                                .size(11.0)
+                                                .color(muted()),
+                                        );
+                                    });
+                                    if audio.playing {
+                                        ui.ctx()
+                                            .request_repaint_after(Duration::from_millis(250));
+                                    }
+                                }
+                            });
+                        } else if let Some(image) = preview.image.as_mut() {
                             if image.texture.is_none() {
                                 let color = egui::ColorImage::from_rgba_unmultiplied(
                                     [image.width, image.height],
@@ -6650,6 +6903,35 @@ mod tests {
         assert!(!is_pdf_name("report.pdf.zip"));
         assert!(!is_pdf_name("report.txt"));
         assert!(extract_pdf_text(b"not a pdf").is_none());
+    }
+
+    #[test]
+    fn audio_names_and_wav_decoding_work_in_memory() {
+        use rodio::Source as _;
+        assert!(is_audio_name("song.mp3"));
+        assert!(is_audio_name("VOICE.M4A"));
+        assert!(!is_audio_name("movie.mp4"));
+        assert!(!is_audio_name("notes.txt"));
+
+        let samples = vec![128_u8; 8000];
+        let data_len = u32::try_from(samples.len()).expect("len");
+        let mut wav = Vec::new();
+        wav.extend_from_slice(b"RIFF");
+        wav.extend_from_slice(&(36 + data_len).to_le_bytes());
+        wav.extend_from_slice(b"WAVEfmt ");
+        wav.extend_from_slice(&16_u32.to_le_bytes());
+        wav.extend_from_slice(&1_u16.to_le_bytes());
+        wav.extend_from_slice(&1_u16.to_le_bytes());
+        wav.extend_from_slice(&8000_u32.to_le_bytes());
+        wav.extend_from_slice(&8000_u32.to_le_bytes());
+        wav.extend_from_slice(&1_u16.to_le_bytes());
+        wav.extend_from_slice(&8_u16.to_le_bytes());
+        wav.extend_from_slice(b"data");
+        wav.extend_from_slice(&data_len.to_le_bytes());
+        wav.extend_from_slice(&samples);
+        let decoder = rodio::Decoder::new(std::io::Cursor::new(wav)).expect("decode wav");
+        let duration = decoder.total_duration().expect("duration");
+        assert!(duration.as_secs_f64() > 0.5, "duration={duration:?}");
     }
 
     #[test]

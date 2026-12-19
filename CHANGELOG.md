@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.36.0] - 2026-12-19
+
+Unified 80 themes, chooser windows, faster import and larger index.
+
+### Added
+
+- Desktop: dedicated **Themes** window with live preview, 4-column palette
+  cards, 80 themes, and the current theme highlighted.
+- Desktop: 20 new themes (Granite, Chalk, Rust, Lagoon, Saffron, Berry, Wasabi,
+  Carbon, Wheat, Cactus, NeonBlue, RoseGold, Ice, Clay, Silver, Cloud,
+  CharcoalBlue, Sandstone, Rosewood, DeepSea) matching Android palettes.
+- Android: dedicated **Themes · 80** dialog with search, live preview, colour
+  swatches and the same theme names as desktop.
+- README sections about speed, capacity and the unified theme set.
+
+### Changed
+
+- Theme set is unified: Android `Night` was renamed to `Midnight` (old `night`
+  preference is migrated automatically); desktop and Android now both have the
+  same 80 themes.
+- Container index limit raised from 256 MiB to **1 GiB** (4x).
+- Import encrypts 1 MiB chunks in parallel with rayon before appending them in
+  deterministic order.
+
 ## [1.35.0] - 2026-12-18
 
 Desktop audio player.

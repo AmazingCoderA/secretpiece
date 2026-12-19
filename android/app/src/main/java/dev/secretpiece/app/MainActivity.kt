@@ -218,7 +218,7 @@ private var Gold = Color(0xFFFFD48A)
 private var Ink = Color(red = 232, green = 240, blue = 255)
 
 private enum class Theme {
-    Night, Light, Paper, Mint, Sunset, Forest, Neon, Sepia, Ocean, Rose,
+    Midnight, Light, Paper, Mint, Sunset, Forest, Neon, Sepia, Ocean, Rose,
     Aurora, Cyber, Coal, Cream, Lavender, Honey, Winter, Desert, Storm,
     Emerald, Ruby, Amber, Slate, Orchid, Coffee, Meadow, Coral, Indigo,
     Sand, Frost, Ember, Lilac, Olive, Sky, Plum, Copper, Charcoal, Pearl,
@@ -247,7 +247,7 @@ private fun simpleTheme(
 )
 
 private val palettes = mapOf(
-    Theme.Night to Palette(
+    Theme.Midnight to Palette(
         Color(0xFF05080F), Color(0xFF0A1020), Color(0xFF0D1424), Color(0xFF121B2E),
         Color(0xFF4DE8FF), Color(0xFF9B6BFF), Color(0xFF8EA3C8), Color(0xFF6F84A8),
         Color(0xFFFF7A90), Color(0xFFFFD48A), Color(0xFFE8F0FF), false),
@@ -361,9 +361,12 @@ private val palettes = mapOf(
 
 private fun themeKey(theme: Theme) = theme.name.lowercase()
 
-private fun loadTheme(context: Context): Theme =
-    Theme.values().firstOrNull { themeKey(it) == prefs(context).getString(PREF_THEME, "night") }
-        ?: Theme.Night
+private fun loadTheme(context: Context): Theme {
+    val stored = prefs(context).getString(PREF_THEME, "midnight")
+    // "night" is the legacy key used before the theme set was unified with PC.
+    val key = if (stored == "night") "midnight" else stored
+    return Theme.values().firstOrNull { themeKey(it) == key } ?: Theme.Midnight
+}
 
 private fun applyTheme(theme: Theme) {
     val p = palettes.getValue(theme)
@@ -1835,6 +1838,7 @@ private fun SettingsDialog(
     var newPassword by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
     var passwordStatus by remember { mutableStateOf("") }
+    var themePickerOpen by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
@@ -1892,38 +1896,20 @@ private fun SettingsDialog(
                         )
                     }
                 }
-                Theme.values().toList().chunked(5).forEach { row ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        row.forEach { option ->
-                            val swatch = palettes.getValue(option)
-                            FilterChip(
-                                selected = theme == option,
-                                onClick = { onTheme(option) },
-                                label = {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(3.dp),
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(8.dp)
-                                                .clip(CircleShape)
-                                                .background(swatch.cyan),
-                                        )
-                                        Text(
-                                            option.name,
-                                            fontSize = 8.sp,
-                                            maxLines = 1,
-                                        )
-                                    }
-                                },
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                    }
+                Button(
+                    onClick = { themePickerOpen = true },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                ) {
+                    Text(
+                        tr(
+                            LocalContext.current,
+                            "Выбрать тему · 80",
+                            "Choose theme · 80",
+                        ),
+                        color = Color(0xFF031018),
+                        fontWeight = FontWeight.Bold,
+                    )
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -2228,6 +2214,131 @@ private fun SettingsDialog(
             }
         },
     )
+    if (themePickerOpen) {
+        ThemePickerDialog(
+            theme = theme,
+            lang = lang,
+            onTheme = onTheme,
+            onDismiss = { themePickerOpen = false },
+        )
+    }
+}
+
+@Composable
+private fun ThemePickerDialog(
+    theme: Theme,
+    lang: Lang,
+    onTheme: (Theme) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var query by remember { mutableStateOf("") }
+    val preview = palettes.getValue(theme)
+    val themes = remember(query) {
+        Theme.values().filter {
+            query.isBlank() || it.name.contains(query.trim(), ignoreCase = true)
+        }
+    }
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = preview.surface,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        if (lang == Lang.En) "Themes · 80" else "Темы · 80",
+                        color = preview.cyan,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 20.sp,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = onDismiss) {
+                        Text(tr(LocalContext.current, "Готово", "Done"), color = preview.cyan)
+                    }
+                }
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = preview.bg,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(
+                                    Brush.linearGradient(listOf(preview.cyan, preview.violet)),
+                                ),
+                        )
+                        Column(Modifier.weight(1f)) {
+                            Text("SecretPiece", color = preview.cyan, fontWeight = FontWeight.ExtraBold)
+                            Text(theme.name, color = preview.ink.copy(alpha = 0.72f), fontSize = 11.sp)
+                        }
+                        Text("Aa", color = preview.gold, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                    }
+                }
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    label = { Text(tr(LocalContext.current, "Поиск темы", "Search theme"), fontSize = 11.sp) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = 430.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    themes.chunked(3).forEach { row ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            row.forEach { option ->
+                                val swatch = palettes.getValue(option)
+                                FilterChip(
+                                    selected = theme == option,
+                                    onClick = { onTheme(option) },
+                                    label = {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(10.dp)
+                                                    .clip(CircleShape)
+                                                    .background(swatch.cyan),
+                                            )
+                                            Text(option.name, fontSize = 10.sp, maxLines = 1)
+                                        }
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                        }
+                    }
+                    if (themes.isEmpty()) {
+                        Text(
+                            tr(LocalContext.current, "Ничего не найдено", "No themes found"),
+                            color = Muted,
+                            fontSize = 12.sp,
+                        )
+                    }
+                }
+            }
+        }
+    }
 }
 
 private fun collectDirs(

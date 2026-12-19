@@ -41,7 +41,50 @@ struct Palette {
     selected: Color32,
 }
 
+const fn hex_color(hex: u32) -> Color32 {
+    Color32::from_rgb(
+        ((hex >> 16) & 0xff) as u8,
+        ((hex >> 8) & 0xff) as u8,
+        (hex & 0xff) as u8,
+    )
+}
+
+const fn mix_hex(a: u32, b: u32, a_weight: u32) -> u32 {
+    let b_weight = 100 - a_weight;
+    let ar = (a >> 16) & 0xff;
+    let ag = (a >> 8) & 0xff;
+    let ab = a & 0xff;
+    let br = (b >> 16) & 0xff;
+    let bg = (b >> 8) & 0xff;
+    let bb = b & 0xff;
+    let r = (ar * a_weight + br * b_weight) / 100;
+    let g = (ag * a_weight + bg * b_weight) / 100;
+    let bl = (ab * a_weight + bb * b_weight) / 100;
+    (r << 16) | (g << 8) | bl
+}
+
 impl Palette {
+    /// Rich palette built from Android-compatible hex colours.
+    const fn rich(bg: u32, panel: u32, accent: u32, violet: u32, ink: u32, light: bool) -> Self {
+        let muted = mix_hex(ink, bg, 70);
+        let line = mix_hex(ink, bg, 86);
+        let selected = mix_hex(panel, accent, 84);
+        Self {
+            bg: hex_color(bg),
+            panel: hex_color(panel),
+            card: hex_color(panel),
+            line: hex_color(line),
+            ink: hex_color(ink),
+            muted: hex_color(muted),
+            accent: hex_color(accent),
+            violet: hex_color(violet),
+            danger: hex_color(0x00FF_7A90),
+            good: hex_color(if light { 0x0016_A34A } else { 0x004A_DE80 }),
+            input: hex_color(bg),
+            selected: hex_color(selected),
+        }
+    }
+
     #[allow(clippy::too_many_arguments)]
     const fn make(
         bg: u8,
@@ -143,6 +186,26 @@ enum Theme {
     Tea,
     Ink,
     Bloom,
+    Granite,
+    Chalk,
+    Rust,
+    Lagoon,
+    Saffron,
+    Berry,
+    Wasabi,
+    Carbon,
+    Wheat,
+    Cactus,
+    NeonBlue,
+    RoseGold,
+    Ice,
+    Clay,
+    Silver,
+    Cloud,
+    CharcoalBlue,
+    Sandstone,
+    Rosewood,
+    DeepSea,
 }
 
 impl Theme {
@@ -889,13 +952,43 @@ impl Theme {
                 (248, 113, 113),
                 (74, 222, 128),
             ),
+            Self::Granite => Palette::rich(0x14161A, 0x22262C, 0x9AA5B1, 0x7C8899, 0xE8EDF2, false),
+            Self::Chalk => Palette::rich(0xFBFBF7, 0xFFFFFF, 0x5F6B73, 0x4A5A64, 0x20262B, true),
+            Self::Rust => Palette::rich(0x1C0E08, 0x301A11, 0xCD5C45, 0xE08E5B, 0xF8E6DB, false),
+            Self::Lagoon => Palette::rich(0x061820, 0x0D3040, 0x26C6DA, 0x4DD0E1, 0xDFF9FF, false),
+            Self::Saffron => Palette::rich(0xFFF6E0, 0xFFFFFF, 0xB8860B, 0xCC7722, 0x2E2408, true),
+            Self::Berry => Palette::rich(0x180812, 0x2C1024, 0xEC407A, 0xAB47BC, 0xFFE6F2, false),
+            Self::Wasabi => Palette::rich(0x101408, 0x1E2810, 0xAED581, 0x8BC34A, 0xEDF6E2, false),
+            Self::Carbon => Palette::rich(0x080808, 0x141414, 0xB0B0B0, 0x808080, 0xF0F0F0, false),
+            Self::Wheat => Palette::rich(0xFAF6E9, 0xFFFFFF, 0x9E7B3C, 0x7A6234, 0x2B2417, true),
+            Self::Cactus => Palette::rich(0x0E1609, 0x1B2B12, 0x66BB6A, 0x9CCC65, 0xE8F5E9, false),
+            Self::NeonBlue => {
+                Palette::rich(0x040814, 0x0A1430, 0x00B0FF, 0x536DFE, 0xE3F2FF, false)
+            }
+            Self::RoseGold => {
+                Palette::rich(0x241418, 0x3A222A, 0xF49A9E, 0xE0B8A0, 0xFFEBEA, false)
+            }
+            Self::Ice => Palette::rich(0xEDF9FF, 0xFFFFFF, 0x0277BD, 0x0097A7, 0x0B2E3D, true),
+            Self::Clay => Palette::rich(0x1E100C, 0x321C16, 0xC8795B, 0xA1887F, 0xF7E7DE, false),
+            Self::Silver => Palette::rich(0xF5F7F9, 0xFFFFFF, 0x607D8B, 0x546E7A, 0x1C2833, true),
+            Self::Cloud => Palette::rich(0xF0F4F8, 0xFFFFFF, 0x546E7A, 0x78909C, 0x1E2A33, true),
+            Self::CharcoalBlue => {
+                Palette::rich(0x0A1018, 0x15202B, 0x78909C, 0x5C7A99, 0xECEFF4, false)
+            }
+            Self::Sandstone => {
+                Palette::rich(0x241B12, 0x3A2C1E, 0xD7A86E, 0xB08D57, 0xF7EBDD, false)
+            }
+            Self::Rosewood => {
+                Palette::rich(0x1A0A10, 0x2E1420, 0xE091A8, 0xC2185B, 0xFFE9F0, false)
+            }
+            Self::DeepSea => Palette::rich(0x020D1A, 0x08203A, 0x0277BD, 0x00838F, 0xDFF1FF, false),
         }
     }
 
     fn label(self, lang: Lang) -> &'static str {
         match (self, lang) {
             (Self::Midnight, Lang::Ru) => "Ночь",
-            (Self::Midnight, Lang::En) => "Night",
+            (Self::Midnight, Lang::En) => "Midnight",
             (Self::Neon, Lang::Ru) => "Неон",
             (Self::Neon, Lang::En) => "Neon",
             (Self::Light, Lang::Ru) => "Свет",
@@ -919,7 +1012,18 @@ impl Theme {
     }
 
     fn is_light(self) -> bool {
-        matches!(self, Self::Light | Self::Paper | Self::Mint)
+        matches!(
+            self,
+            Self::Light
+                | Self::Paper
+                | Self::Mint
+                | Self::Chalk
+                | Self::Saffron
+                | Self::Wheat
+                | Self::Ice
+                | Self::Silver
+                | Self::Cloud
+        )
     }
 
     const fn key(self) -> &'static str {
@@ -984,8 +1088,111 @@ impl Theme {
             Self::Tea => "tea",
             Self::Ink => "ink",
             Self::Bloom => "bloom",
+            Self::Granite => "granite",
+            Self::Chalk => "chalk",
+            Self::Rust => "rust",
+            Self::Lagoon => "lagoon",
+            Self::Saffron => "saffron",
+            Self::Berry => "berry",
+            Self::Wasabi => "wasabi",
+            Self::Carbon => "carbon",
+            Self::Wheat => "wheat",
+            Self::Cactus => "cactus",
+            Self::NeonBlue => "neonblue",
+            Self::RoseGold => "rosegold",
+            Self::Ice => "ice",
+            Self::Clay => "clay",
+            Self::Silver => "silver",
+            Self::Cloud => "cloud",
+            Self::CharcoalBlue => "charcoalblue",
+            Self::Sandstone => "sandstone",
+            Self::Rosewood => "rosewood",
+            Self::DeepSea => "deepsea",
         }
     }
+
+    const ALL: [Self; 80] = [
+        Self::Midnight,
+        Self::Light,
+        Self::Paper,
+        Self::Mint,
+        Self::Sunset,
+        Self::Forest,
+        Self::Neon,
+        Self::Sepia,
+        Self::Ocean,
+        Self::Rose,
+        Self::Aurora,
+        Self::Cyber,
+        Self::Coal,
+        Self::Cream,
+        Self::Lavender,
+        Self::Honey,
+        Self::Winter,
+        Self::Desert,
+        Self::Storm,
+        Self::Emerald,
+        Self::Ruby,
+        Self::Amber,
+        Self::Slate,
+        Self::Orchid,
+        Self::Coffee,
+        Self::Meadow,
+        Self::Coral,
+        Self::Indigo,
+        Self::Sand,
+        Self::Frost,
+        Self::Ember,
+        Self::Lilac,
+        Self::Olive,
+        Self::Sky,
+        Self::Plum,
+        Self::Copper,
+        Self::Charcoal,
+        Self::Pearl,
+        Self::Cobalt,
+        Self::Velvet,
+        Self::Topaz,
+        Self::Jade,
+        Self::Garnet,
+        Self::Onyx,
+        Self::Ivory,
+        Self::Cocoa,
+        Self::Mist,
+        Self::Citrus,
+        Self::Denim,
+        Self::Maroon,
+        Self::Pine,
+        Self::Platinum,
+        Self::Sunrise,
+        Self::Twilight,
+        Self::Cherry,
+        Self::Aqua,
+        Self::Brick,
+        Self::Tea,
+        Self::Ink,
+        Self::Bloom,
+        Self::Granite,
+        Self::Chalk,
+        Self::Rust,
+        Self::Lagoon,
+        Self::Saffron,
+        Self::Berry,
+        Self::Wasabi,
+        Self::Carbon,
+        Self::Wheat,
+        Self::Cactus,
+        Self::NeonBlue,
+        Self::RoseGold,
+        Self::Ice,
+        Self::Clay,
+        Self::Silver,
+        Self::Cloud,
+        Self::CharcoalBlue,
+        Self::Sandstone,
+        Self::Rosewood,
+        Self::DeepSea,
+    ];
 
     fn from_key(key: &str) -> Self {
         match key {
@@ -1048,6 +1255,26 @@ impl Theme {
             "sepia" => Self::Sepia,
             "ocean" => Self::Ocean,
             "rose" => Self::Rose,
+            "granite" => Self::Granite,
+            "chalk" => Self::Chalk,
+            "rust" => Self::Rust,
+            "lagoon" => Self::Lagoon,
+            "saffron" => Self::Saffron,
+            "berry" => Self::Berry,
+            "wasabi" => Self::Wasabi,
+            "carbon" => Self::Carbon,
+            "wheat" => Self::Wheat,
+            "cactus" => Self::Cactus,
+            "neonblue" => Self::NeonBlue,
+            "rosegold" => Self::RoseGold,
+            "ice" => Self::Ice,
+            "clay" => Self::Clay,
+            "silver" => Self::Silver,
+            "cloud" => Self::Cloud,
+            "charcoalblue" => Self::CharcoalBlue,
+            "sandstone" => Self::Sandstone,
+            "rosewood" => Self::Rosewood,
+            "deepsea" => Self::DeepSea,
             _ => Self::Midnight,
         }
     }
@@ -1549,6 +1776,7 @@ struct App {
     info: Option<String>,
     browser: Option<Browser>,
     settings_open: bool,
+    themes_open: bool,
     server_open: bool,
     help_open: bool,
     recovery: Recovery,
@@ -2284,6 +2512,7 @@ impl App {
             info: None,
             browser: None,
             settings_open: false,
+            themes_open: false,
             server_open: false,
             help_open: false,
             recovery: Recovery {
@@ -2425,6 +2654,131 @@ impl App {
             }
             Err(error) => self.error = Some(describe(self.lang, &error)),
         }
+    }
+
+    /// Full theme chooser window shared visually with the Android picker.
+    #[allow(clippy::too_many_lines)]
+    fn theme_window(&mut self, ctx: &egui::Context) {
+        if !self.themes_open {
+            return;
+        }
+        let lang = self.lang;
+        let mut open = true;
+        let mut picked = None;
+        egui::Window::new(lang.t("Темы", "Themes"))
+            .open(&mut open)
+            .collapsible(false)
+            .resizable(true)
+            .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
+            .default_size([760.0, 600.0])
+            .min_size([560.0, 420.0])
+            .show(ctx, |ui| {
+                let current = self.theme.palette();
+                Frame::new()
+                    .fill(current.bg)
+                    .stroke(Stroke::new(1.0_f32, current.line))
+                    .corner_radius(12)
+                    .inner_margin(Margin::same(14))
+                    .show(ui, |ui| {
+                        ui.horizontal(|ui| {
+                            let (dot, _) = ui
+                                .allocate_exact_size(egui::vec2(34.0, 34.0), egui::Sense::hover());
+                            ui.painter()
+                                .circle_filled(dot.center(), 16.0, current.accent);
+                            ui.painter().circle_filled(
+                                egui::pos2(dot.center().x + 10.0, dot.center().y),
+                                9.0,
+                                current.violet,
+                            );
+                            ui.vertical(|ui| {
+                                ui.label(
+                                    RichText::new("SecretPiece")
+                                        .size(18.0)
+                                        .strong()
+                                        .color(current.ink),
+                                );
+                                ui.label(
+                                    RichText::new(self.theme.label(lang))
+                                        .size(11.5)
+                                        .color(current.muted),
+                                );
+                            });
+                            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                ui.label(
+                                    RichText::new(format!("{} / 80", Theme::ALL.len()))
+                                        .size(11.0)
+                                        .color(current.muted),
+                                );
+                            });
+                        });
+                    });
+                ui.add_space(8.0);
+                ui.label(
+                    RichText::new(lang.t(
+                        "Нажмите на тему, чтобы применить её сразу.",
+                        "Click a theme to apply it immediately.",
+                    ))
+                    .size(11.0)
+                    .color(muted()),
+                );
+                ui.add_space(4.0);
+                egui::ScrollArea::vertical()
+                    .auto_shrink([false, false])
+                    .max_height(440.0)
+                    .show(ui, |ui| {
+                        egui::Grid::new("theme-grid")
+                            .num_columns(4)
+                            .spacing([10.0, 10.0])
+                            .show(ui, |ui| {
+                                for (index, theme) in Theme::ALL.into_iter().enumerate() {
+                                    let palette = theme.palette();
+                                    let (rect, response) = ui.allocate_exact_size(
+                                        egui::vec2(166.0, 58.0),
+                                        egui::Sense::click(),
+                                    );
+                                    let painter = ui.painter();
+                                    painter.rect_filled(rect, 9.0, palette.bg);
+                                    let bar = egui::Rect::from_min_max(
+                                        rect.min,
+                                        egui::pos2(rect.min.x + 5.0, rect.max.y),
+                                    );
+                                    painter.rect_filled(bar, 2.0, palette.accent);
+                                    painter.circle_filled(
+                                        egui::pos2(rect.max.x - 15.0, rect.center().y),
+                                        5.0,
+                                        palette.violet,
+                                    );
+                                    painter.text(
+                                        egui::pos2(rect.min.x + 15.0, rect.center().y),
+                                        egui::Align2::LEFT_CENTER,
+                                        theme.label(lang),
+                                        FontId::proportional(13.0),
+                                        palette.ink,
+                                    );
+                                    if self.theme == theme {
+                                        painter.rect_stroke(
+                                            rect,
+                                            9.0,
+                                            Stroke::new(1.6_f32, palette.accent),
+                                            egui::StrokeKind::Inside,
+                                        );
+                                    }
+                                    if response.clicked() {
+                                        picked = Some(theme);
+                                    }
+                                    if (index + 1) % 4 == 0 {
+                                        ui.end_row();
+                                    }
+                                }
+                            });
+                    });
+            });
+        if let Some(theme) = picked {
+            self.theme = theme;
+            set_theme(theme);
+            apply_theme(ctx);
+        }
+        self.themes_open = open;
     }
 
     /// Settings window: temp-file wipe passes and the SSH server tab.
@@ -3478,121 +3832,22 @@ impl App {
                         ui.add_space(12.0);
                         language_switch(ui, &mut self.lang);
                         ui.add_space(14.0);
-                        let mut picked = None;
-                        ui.menu_button(
-                            RichText::new(format!(
-                                "{} {}",
-                                self.lang.t("Тема", "Theme"),
-                                self.theme.label(self.lang)
-                            ))
-                            .size(11.5),
-                            |ui| {
-                                for theme in [
-                                    Theme::Midnight,
-                                    Theme::Neon,
-                                    Theme::Light,
-                                    Theme::Paper,
-                                    Theme::Mint,
-                                    Theme::Sunset,
-                                    Theme::Forest,
-                                    Theme::Sepia,
-                                    Theme::Ocean,
-                                    Theme::Rose,
-                                    Theme::Aurora,
-                                    Theme::Cyber,
-                                    Theme::Coal,
-                                    Theme::Cream,
-                                    Theme::Lavender,
-                                    Theme::Honey,
-                                    Theme::Winter,
-                                    Theme::Desert,
-                                    Theme::Storm,
-                                    Theme::Emerald,
-                                    Theme::Ruby,
-                                    Theme::Amber,
-                                    Theme::Slate,
-                                    Theme::Orchid,
-                                    Theme::Coffee,
-                                    Theme::Meadow,
-                                    Theme::Coral,
-                                    Theme::Indigo,
-                                    Theme::Sand,
-                                    Theme::Frost,
-                                    Theme::Ember,
-                                    Theme::Lilac,
-                                    Theme::Olive,
-                                    Theme::Sky,
-                                    Theme::Plum,
-                                    Theme::Copper,
-                                    Theme::Charcoal,
-                                    Theme::Pearl,
-                                    Theme::Cobalt,
-                                    Theme::Velvet,
-                                    Theme::Topaz,
-                                    Theme::Jade,
-                                    Theme::Garnet,
-                                    Theme::Onyx,
-                                    Theme::Ivory,
-                                    Theme::Cocoa,
-                                    Theme::Mist,
-                                    Theme::Citrus,
-                                    Theme::Denim,
-                                    Theme::Maroon,
-                                    Theme::Pine,
-                                    Theme::Platinum,
-                                    Theme::Sunrise,
-                                    Theme::Twilight,
-                                    Theme::Cherry,
-                                    Theme::Aqua,
-                                    Theme::Brick,
-                                    Theme::Tea,
-                                    Theme::Ink,
-                                    Theme::Bloom,
-                                ] {
-                                    ui.horizontal(|ui| {
-                                        let (rect, _) = ui.allocate_exact_size(
-                                            egui::vec2(34.0, 18.0),
-                                            egui::Sense::hover(),
-                                        );
-                                        let palette = theme.palette();
-                                        let painter = ui.painter();
-                                        painter.rect_filled(rect, 5.0, palette.bg);
-                                        let inner = rect.shrink(3.0);
-                                        let accent_bar = egui::Rect::from_min_size(
-                                            inner.min,
-                                            egui::vec2(inner.width() * 0.42, inner.height()),
-                                        );
-                                        painter.rect_filled(accent_bar, 3.0, palette.accent);
-                                        painter.circle_filled(
-                                            egui::pos2(inner.max.x - 3.5, inner.center().y),
-                                            3.2,
-                                            palette.violet,
-                                        );
-                                        if self.theme == theme {
-                                            painter.rect_stroke(
-                                                rect,
-                                                5.0,
-                                                egui::Stroke::new(1.2_f32, palette.accent),
-                                                egui::StrokeKind::Inside,
-                                            );
-                                        }
-                                        if ui
-                                            .selectable_label(
-                                                self.theme == theme,
-                                                theme.label(self.lang),
-                                            )
-                                            .clicked()
-                                        {
-                                            picked = Some(theme);
-                                        }
-                                    });
-                                }
-                            },
-                        );
-                        if let Some(theme) = picked {
-                            self.theme = theme;
-                            set_theme(theme);
-                            apply_theme(ctx);
+                        if ui
+                            .add(
+                                egui::Button::new(
+                                    RichText::new(self.lang.t("Темы", "Themes"))
+                                        .size(11.5)
+                                        .color(ink()),
+                                )
+                                .fill(card_bg())
+                                .stroke(Stroke::new(1.0_f32, line()))
+                                .corner_radius(9)
+                                .min_size(egui::vec2(84.0, 30.0)),
+                            )
+                            .on_hover_text(self.theme.label(self.lang))
+                            .clicked()
+                        {
+                            self.themes_open = true;
                         }
                     });
                 });
@@ -3631,6 +3886,7 @@ impl eframe::App for App {
                     self.unlock_ui(ui);
                 }
             });
+        self.theme_window(ctx);
         self.settings(ctx);
         self.server_window(ctx);
         self.help_window(ctx);

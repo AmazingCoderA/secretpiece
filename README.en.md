@@ -32,7 +32,7 @@
 > 🔐 **Your secret, in pieces.** One file. Inside — an encrypted virtual volume with folders and files you can carry on a USB stick and open on any system.
 
 <p align="center">
-  <img src="https://img.shields.io/badge/status-v1.35%20·%20android-9b6bff" alt="status">
+  <img src="https://img.shields.io/badge/status-v1.36%20·%20android-9b6bff" alt="status">
   <img src="https://img.shields.io/badge/Argon2id%20%2B%20XChaCha20%20%2B%20BLAKE3-implemented-2ea043" alt="crypto implemented">
 </p>
 
@@ -53,7 +53,7 @@
 | 🛟 **Recoverability** | Two headers, two superblocks, `doctor`, full integrity verification. The Shamir k-of-n core ships in `sp-crypto`; the UI is next. |
 | 🧹 **Secure deletion** | File and free-space shred, container crypto-erase — with an honest report. |
 | 🎨 **Live interface** | Ten themes (Midnight, Neon, Light, Paper, Mint, Sunset, Forest, Sepia, Ocean, Rose), gradient accents, responsive layout, in-vault text/hex preview, drag & drop into the window. |
-| ⚡ **Speed and size** | 1 MiB chunks, index up to 256 MiB; the volume is limited only by free disk space. Older vaults still open. |
+| ⚡ **Speed and size** | 1 MiB chunks, index up to 1 GiB; the volume is limited only by free disk space. Older vaults still open. |
 | 🎛️ **Tunable** | Sort by name/size/date/kind, 1–7 wipe passes, per-vault settings, server presets. |
 | 🎬 **Any format** | Text, JSON, FB2, CSV/TSV (with a table view) and code stay in the app (wrap, copy, hex); video, images, EPUB and archives open from a temp folder after a warning and are wiped on close. |
 | 🖥️ **SSH / FTP server** | Presets, key or ssh-agent automatically, FTP login and password; download/upload/create a vault on the server. |
@@ -128,7 +128,7 @@ home-screen shortcut, and an ambient background: snow, rain or sun. Details:
 
 **On a PC:** launch `sp` → "Create a new vault" → file name (anything:
 `personal.mp4`, `backup.bin`, `song.mp3`), password and confirmation, Argon2id
-hardness (16 / 64 / 256 MiB). The container is written immediately; the format
+hardness (16 / 64 / 1 GiB). The container is written immediately; the format
 inside is SPV1.
 
 The top bar switches themes (Midnight / Neon / Light / Paper / Mint / Sunset /
@@ -277,7 +277,7 @@ BSD builds in CI are marked experimental: a release still ships even if a BSD VM
 | Layer | Algorithm | Status |
 |---|---|---|
 | Data and metadata | **XChaCha20-Poly1305** (256-bit key, 192-bit nonce) | ✅ |
-| Password KDF | **Argon2id**: light 16 MiB · default 64 MiB · paranoid 256 MiB | ✅ |
+| Password KDF | **Argon2id**: light 16 MiB · default 64 MiB · paranoid 1 GiB | ✅ |
 | Hashing and MAC | **BLAKE3** (headers and integrity checks) | ✅ |
 | Cipher migration | `sp migrate` is not implemented yet; `algorithm_id` is fixed | ⏳ v2.0 |
 
@@ -291,7 +291,7 @@ BSD builds in CI are marked experimental: a release still ships even if a BSD VM
 
 | Format | What is created | Constraints |
 |---|---|---|
-| **SPV1 · single file** | one file with any extension (`.mp4`, `.png`, `.docx`…) | limited by free space; index up to 256 MiB |
+| **SPV1 · single file** | one file with any extension (`.mp4`, `.png`, `.docx`…) | limited by free space; index up to 1 GiB |
 | **SPV1 · split** | `*.000`, `.001`, … | planned, not implemented |
 | **Vault folder (L2)** | folder of blocks + index | planned, not implemented |
 | **Nested (L4)** | container inside the outer volume | planned, not implemented |
@@ -485,3 +485,12 @@ Dual-use tool. Use it only to protect your own data and within the law. The auth
 <p align="center">
   <sub>Made with ❤️ and paranoia · <b>SecretPiece</b> · Your secret, in pieces.</sub>
 </p>
+
+---
+
+## Speed, capacity and themes
+
+- **80 themes on desktop and Android** — the same theme set with matching names. On desktop the theme chooser opens in its own window with live preview and palette cards; on Android it is a dedicated dialog with search, preview and colour swatches.
+- **Speed:** 1 MiB chunks, chunk encryption on import runs in parallel across CPU cores (rayon), desktop audio is decoded in memory with no temporary files, Android media uses built-in audio/video players.
+- **Capacity:** the container index limit is raised to **1 GiB** (4x the previous limit), supporting millions of files and very large vaults. Practical container size is up to **16 TiB** on exFAT/NTFS/APFS/ext4 (filesystem limit). On FAT32 a single file is limited to 4 GiB; splitting is not implemented yet.
+- **Security:** Argon2id + XChaCha20-Poly1305 + BLAKE3, 1–7 pass shredding, `crypto-erase`, open source GPL-3.0.

@@ -13,6 +13,7 @@ use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use rayon::prelude::*;
 use sp_core::{CHUNK_SIZE, ErrorCategory, ErrorCode, SpError};
 use sp_crypto::{KdfParams, Key};
 use sp_format::{
@@ -383,11 +384,20 @@ impl Vault {
             ));
         }
         self.ensure_parents(&path)?;
-        let mut chunks = Vec::with_capacity(data.len().div_ceil(CHUNK_SIZE));
-        for (index, chunk) in data.chunks(CHUNK_SIZE).enumerate() {
-            let nonce = sp_crypto::random_nonce()?;
-            let aad = chunk_aad(&path, index);
-            let ciphertext = sp_crypto::seal(&self.key, &nonce, &aad, chunk)?;
+        // Encrypt chunks in parallel; append order stays deterministic because
+        // the indexed parallel iterator collects in input order.
+        let sealed = data
+            .par_chunks(CHUNK_SIZE)
+            .enumerate()
+            .map(|(index, chunk)| {
+                let nonce = sp_crypto::random_nonce()?;
+                let aad = chunk_aad(&path, index);
+                let ciphertext = sp_crypto::seal(&self.key, &nonce, &aad, chunk)?;
+                Ok((nonce, ciphertext))
+            })
+            .collect::<Result<Vec<_>, SpError>>()?;
+        let mut chunks = Vec::with_capacity(sealed.len());
+        for (nonce, ciphertext) in sealed {
             let mut record = Vec::with_capacity(nonce.len() + ciphertext.len());
             record.extend_from_slice(&nonce);
             record.extend_from_slice(&ciphertext);
